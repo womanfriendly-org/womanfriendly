@@ -1,0 +1,79 @@
+// The real data: places from Supabase, names from Google, ratings through the server functions.
+import { google } from './google.js';
+import { API, SUPABASE_KEY, SUPABASE_URL } from './settings.js';
+
+const KIND = { cafe: ['cafe', 'coffee_shop', 'bakery'], bar: ['bar', 'pub', 'wine_bar', 'night_club'] };
+function kind(types = []) {
+  if (types.some((t) => KIND.bar.includes(t))) return 'bar';
+  if (types.some((t) => KIND.cafe.includes(t))) return 'cafe';
+  if (types.some((t) => t === 'restaurant' || t.endsWith('_restaurant'))) return 'restaurant';
+  return null;
+}
+
+let session = null; // set after sign-in
+export const setSession = (value) => { session = value; };
+export const signedIn = () => Boolean(session);
+
+export async function greenPlaces() {
+  if (!session) return [];
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/places?select=id,google_place_id,lat,lng,vibes,type_override,vibe_override,manual_details`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
+  });
+  if (!res.ok) throw new Error('places');
+  return (await res.json()).map((p) => ({
+    id: p.google_place_id ?? p.id, lat: p.lat, lng: p.lng, vibes: p.vibe_override ?? p.vibes,
+    fixedType: p.type_override, ...(p.manual_details ?? {}),
+  }));
+}
+
+// Names, addresses and types come from Google when they are shown, and are never saved.
+// Each one is asked for once per visit, because Google charges for names.
+const details = new Map();
+export async function fill(places) {
+  const { Place } = await (await google()).importLibrary('places');
+  await Promise.all(places.map(async (p) => {
+    if (p.name) return;
+    if (!details.has(p.id)) {
+      const place = new Place({ id: p.id, requestedLanguage: 'he' });
+      details.set(p.id, place.fetchFields({ fields: ['displayName', 'formattedAddress', 'types'] }).then(() => ({
+        name: place.displayName, address: (place.formattedAddress ?? '').replace(/, ישראל$/, ''), type: kind(place.types),
+      })));
+    }
+    try { Object.assign(p, await details.get(p.id)); } catch { details.delete(p.id); }
+    p.type = p.fixedType ?? p.type ?? 'restaurant';
+  }));
+}
+
+let token;
+export async function search(text) {
+  const input = text.trim();
+  if (input.length < 2) return [];
+  const { AutocompleteSuggestion, AutocompleteSessionToken } = await (await google()).importLibrary('places');
+  token ??= new AutocompleteSessionToken();
+  const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+    input, sessionToken: token, language: 'he', region: 'il', includedRegionCodes: ['il'],
+    locationBias: { center: { lat: 32.0745, lng: 34.7755 }, radius: 20000 },
+  });
+  return suggestions
+    .map(({ placePrediction: p }) => p && ({
+      id: p.placeId, name: p.mainText?.text ?? p.text.text, address: p.secondaryText?.text ?? '', type: kind(p.types),
+    }))
+    .filter((p) => p?.type);
+}
+
+async function send(body) {
+  if (!API || !session) throw new Error('closed');
+  const res = await fetch(`${API}/api/rate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'server');
+}
+export async function rate(id, color) {
+  await send({ action: 'rate', google_place_id: id, color });
+  token = null; // a new search is a new Google session
+}
+export const sendVibes = (id, vibes) => send({ action: 'vibes', google_place_id: id, vibes });
+export const sendReasons = (id, color, reasons) => send({ action: 'reasons', google_place_id: id, reasons });
+export const help = async () => (await fetch('data/help.json')).json();

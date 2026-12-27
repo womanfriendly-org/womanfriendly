@@ -1,0 +1,14 @@
+{
+  "pilot_max_members": 30,
+  "small_community_max": 50,
+  "small_min_greens_to_show": 1,
+  "small_orange_to_drop": 1,
+  "small_red_to_drop": 1,
+  "small_return_days": 90,
+  "small_return_greens": 2,
+  "small_return_days_after_growth": 30,
+  "correction_hours": 24,
+  "max_ratings_per_day": 30,
+  "where_to_go": true,
+  "joining_open": false
+}

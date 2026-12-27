@@ -1,0 +1,117 @@
+import { readFileSync } from 'node:fs';
+import { approvedMember, db } from './_lib/db.js';
+import { checkPlace } from './_lib/google.js';
+import { handler } from './_lib/http.js';
+import { refreshPlace } from './_lib/refresh-place.js';
+
+const config = JSON.parse(readFileSync(new URL('../config.json', import.meta.url)));
+const HOUR = 60 * 60 * 1000;
+const COLORS = ['green', 'orange', 'red'];
+const VIBES = ['friends', 'date', 'quiet', 'lively'];
+const REASONS = ['staff', 'security', 'individuals', 'crowd', 'venue', 'no_one_to_ask'];
+
+const fail = (status, error) => ({ status, error });
+const picked = (list, allowed) =>
+  Array.isArray(list) && list.length > 0 && list.every((item) => allowed.includes(item))
+    ? [...new Set(list)]
+    : null;
+
+export default handler(async (req) => {
+  const member = await approvedMember(req);
+  if (!member) return fail(401, 'login');
+  if (!['female', 'other'].includes(member.gender)) return fail(403, 'view_only');
+
+  const body = req.body ?? {};
+  const placeId = body.google_place_id;
+  if (typeof placeId !== 'string' || !/^[\w-]{10,300}$/.test(placeId)) return fail(400, 'place');
+
+  if (body.action === 'rate') return rate(member, placeId, body.color);
+  if (body.action === 'vibes') return vibes(member, placeId, body.vibes);
+  if (body.action === 'reasons') return reasons(member, placeId, body.reasons);
+  return fail(400, 'action');
+});
+
+const findPlace = async (googleId) =>
+  (await db(`places?google_place_id=eq.${googleId}&select=id`))[0];
+
+const lastRating = async (member, place) =>
+  (await db(
+    `ratings?place_id=eq.${place.id}&rater_key=eq.${member.rater_key}` +
+      '&select=id,color,created_at,updated_at&order=created_at.desc&limit=1',
+  ))[0];
+
+async function rate(member, googleId, color) {
+  if (!COLORS.includes(color)) return fail(400, 'color');
+  const now = Date.now();
+
+  const today = await db(
+    `ratings?rater_key=eq.${member.rater_key}` +
+      `&created_at=gte.${new Date(now - 24 * HOUR).toISOString()}&select=id`,
+  );
+  if (today.length >= config.max_ratings_per_day) return fail(429, 'too_many');
+
+  let place = await findPlace(googleId);
+  if (!place) {
+    const location = await checkPlace(googleId);
+    if (!location) return fail(400, 'place');
+    [place] = await db('places?on_conflict=google_place_id', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation,resolution=merge-duplicates' },
+      body: { google_place_id: googleId, ...location, location_fetched_at: new Date(now).toISOString() },
+    });
+  }
+
+  const last = await lastRating(member, place);
+  const isCorrection =
+    last && now - Date.parse(last.created_at) < config.correction_hours * HOUR;
+  if (isCorrection) {
+    await db(`ratings?id=eq.${last.id}`, {
+      method: 'PATCH',
+      body: { color, vibes: [], ignored: false, updated_at: new Date(now).toISOString() },
+    });
+  } else {
+    await db('ratings', {
+      method: 'POST',
+      body: { place_id: place.id, rater_key: member.rater_key, color },
+    });
+  }
+  await refreshPlace(place.id, config);
+
+  // The answer is the same whether or not the place is on the map.
+  return { ok: true };
+}
+
+/** The latest rating, only if she gave it in the last hour. Follow-up answers need it. */
+async function freshRating(member, googleId) {
+  const place = await findPlace(googleId);
+  const last = place && (await lastRating(member, place));
+  return last && Date.now() - Date.parse(last.updated_at) < HOUR ? { place, last } : null;
+}
+
+async function vibes(member, googleId, list) {
+  const chosen = picked(list, VIBES);
+  if (!chosen) return fail(400, 'vibes');
+  const fresh = await freshRating(member, googleId);
+  if (fresh?.last.color !== 'green') return fail(409, 'no_rating');
+  await db(`ratings?id=eq.${fresh.last.id}`, { method: 'PATCH', body: { vibes: chosen } });
+  await refreshPlace(fresh.place.id, config);
+  return { ok: true };
+}
+
+/** Saved with place, colour and month only. Nothing links it to her or to her rating. */
+async function reasons(member, googleId, list) {
+  const chosen = picked(list, REASONS);
+  if (!chosen) return fail(400, 'reasons');
+  const fresh = await freshRating(member, googleId);
+  if (!fresh || fresh.last.color === 'green') return fail(409, 'no_rating');
+  await db('answers', {
+    method: 'POST',
+    body: {
+      place_id: fresh.place.id,
+      color: fresh.last.color,
+      month: `${new Date().toISOString().slice(0, 7)}-01`,
+      reasons: chosen,
+    },
+  });
+  return { ok: true };
+}

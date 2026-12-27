@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Woman Friendly</title>
+<meta name="description" content="מקומות בילוי שנשים מרגישות בהם בנוח">
+<meta name="theme-color" content="#fdf4f2">
+<link rel="icon" href="images/logo.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/open-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/open-sans@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/open-sans@5/700.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="welcome">
+
+<section class="page waves" id="welcome" aria-labelledby="welcome-title">
+  <img class="photo" src="images/friends.jpg" alt="איור של שלוש חברות צוחקות יחד ליד שולחן בבית קפה">
+  <div class="welcome-top">
+    <img class="logo" src="images/logo.png" alt="Woman Friendly">
+    <h1 id="welcome-title">מקומות בילוי שנשים מרגישות בהם בנוח</h1>
+  </div>
+  <div class="welcome-actions">
+    <button class="primary" type="button" data-join="google"></button>
+    <button class="secondary" type="button" data-join="phone"></button>
+    <button class="quiet" type="button" id="login">כבר חברה? כניסה</button>
+  </div>
+</section>
+
+<section class="page waves" id="join" aria-labelledby="join-title" hidden></section>
+
+<div class="app" id="app" hidden>
+  <header class="top">
+    <button class="round" type="button" id="menu" aria-label="תפריט"></button>
+    <img class="logo" src="images/logo.png" alt="Woman Friendly">
+    <span class="round"></span>
+  </header>
+  <main id="main" data-view="map">
+    <div class="filters" role="group" aria-label="סינון לפי סוג מקום" id="filters"></div>
+    <section class="map" id="map" aria-label="מפה"></section>
+    <section class="list" id="list" aria-label="רשימת מקומות">
+      <h1 id="list-title"></h1>
+      <ul id="places"></ul>
+    </section>
+    <button class="primary floating" id="rate-button" type="button"></button>
+  </main>
+  <nav class="tabs" aria-label="תצוגה">
+    <button type="button" data-tab="map" aria-pressed="true"></button>
+    <button type="button" data-tab="list" aria-pressed="false"></button>
+  </nav>
+</div>
+
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

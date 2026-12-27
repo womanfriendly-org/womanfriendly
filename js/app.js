@@ -1,0 +1,281 @@
+import { googleIcon, icon } from './icons.js';
+import { EMPTY } from './pin.js';
+import { LIVE } from './settings.js';
+
+const data = await import(LIVE ? './live-data.js' : './demo-data.js');
+const { createMap } = await import(LIVE ? './google-map.js' : './map.js');
+
+const TYPES = { cafe: 'בית קפה', restaurant: 'מסעדה', bar: 'בר' };
+const VIBES = { friends: 'ערב עם חברים/ות', date: 'דייט', quiet: 'שקט', lively: 'תוסס' };
+const COLORS = { green: 'טוב ובטוח', orange: 'הרגשתי אי נוחות', red: 'לא הרגשתי בטוחה' };
+const REASONS = {
+  staff: 'הצוות', security: 'האבטחה', individuals: 'אנשים מסוימים בקהל',
+  crowd: 'האווירה הכללית של הקהל במקום', venue: 'המקום עצמו (למשל תאורה)', no_one_to_ask: 'לא הרגשתי שיש למי לפנות',
+};
+const LEGAL = 'הדירוגים מבוססים על חוויות אישיות של משתמשות, ואינם מהווים התחייבות להתנהלות המקום או ערובה לביטחון ולנוחות בביקור עתידי. Woman Friendly אינה אחראית להתנהלות המקומות המדורגים או לחוויות המתרחשות בהם.';
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const main = $('#main'), sheet = $('#sheet');
+let places = [], filter = 'all', canRate = true;
+
+/* ---------- welcome and join ---------- */
+const pages = ['welcome', 'join', 'app'];
+function go(page) {
+  for (const id of pages) $(`#${id}`).hidden = id !== page;
+  document.body.dataset.page = page;
+  scrollTo(0, 0);
+  if (page === 'app') { showHome(); map.goTo({ lat: 32.0745, lng: 34.7755 }); }
+}
+$('[data-join=google]').innerHTML = `הצטרפי עם Google${googleIcon}`;
+$('[data-join=phone]').innerHTML = `הצטרפי עם טלפון${icon('phone')}`;
+for (const button of document.querySelectorAll('[data-join]')) button.onclick = LIVE ? notOpen : joinForm;
+$('#login').onclick = LIVE ? notOpen : () => go('app');
+
+function notOpen() {
+  open(`<div class="center"><h2 id="sheet-title">עוד רגע נפתחות</h2><p class="sub">ההצטרפות ל-Woman Friendly עוד לא נפתחה. אנחנו בונות את הקהילה בהדרגה.</p></div>
+    <button class="primary" type="button" id="home">סגירה</button>`, { full: false });
+  $('#home').onclick = () => sheet.close();
+}
+
+function joinForm() {
+  const field = (id, label, note, look, attributes) => `<div class="field"><label for="${id}">${label}${note ? ` <small>(${note})</small>` : ''}</label>
+    <div class="box"><input id="${id}" name="${id}" ${attributes}>${icon(look)}</div></div>`;
+  $('#join').innerHTML = `<form novalidate>
+    <div class="join-top"><img class="logo" src="images/logo.png" alt=""><h1 id="join-title">הצטרפות לקהילה</h1></div>
+    ${field('name', 'שם', '', 'person', 'type="text" autocomplete="name" required placeholder="השם שלך"')}
+    <fieldset class="field"><legend>מגדר</legend><div class="options">
+      ${[['female', 'אישה'], ['male', 'גבר'], ['other', 'אחר']].map(([id, name]) => `<label><input type="radio" name="gender" value="${id}" required><span>${name}</span></label>`).join('')}</div></fieldset>
+    ${field('email', 'מייל', '', 'mail', 'type="email" dir="ltr" autocomplete="email" required placeholder="name@example.com"')}
+    ${field('social', 'קישור לרשת חברתית', 'לא חובה', 'link', 'type="url" dir="ltr" inputmode="url" placeholder="instagram.com/..."')}
+    <div>
+      <div class="field"><label class="check" style="font-weight:400;margin:0"><input type="checkbox" name="terms" required>קראתי ואני מסכימ/ה לתקנון</label></div>
+      <label class="check"><input type="checkbox" name="updates">אשמח לקבל עדכונים במייל</label>
+    </div>
+    <div><button class="primary" type="submit">הצטרפות</button><button class="quiet" type="button" id="join-back">חזרה</button></div>
+  </form>`;
+  go('join');
+  $('#join-back').onclick = () => go('welcome');
+  const form = $('#join form');
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    form.querySelectorAll('.error').forEach((p) => p.remove());
+    const problems = { name: 'צריך למלא שם', gender: 'צריך לבחור אפשרות אחת', email: 'צריך למלא מייל תקין', terms: 'כדי להצטרף צריך לאשר את התקנון' };
+    let first;
+    for (const [name, message] of Object.entries(problems)) {
+      const input = form.elements[name];
+      const one = input.length ? input[0] : input;
+      if (one.checkValidity() && (name !== 'name' || one.value.trim())) continue;
+      one.closest('.field').insertAdjacentHTML('beforeend', `<p class="error" role="alert">${message}</p>`);
+      first ??= one;
+    }
+    if (first) first.focus();
+    else { canRate = form.elements.gender.value !== 'male'; $('#rate-button').hidden = !canRate; go('app'); }
+  };
+}
+
+/* ---------- home: map and list ---------- */
+$('#menu').innerHTML = icon('menu');
+$('#rate-button').innerHTML = `${icon('plus')}דרגי מקום`;
+$('[data-tab=map]').innerHTML = `${icon('map')}מפה`;
+$('[data-tab=list]').innerHTML = `${icon('list')}רשימה`;
+const map = createMap($('#map'), placePage);
+
+async function showHome() {
+  $('#filters').innerHTML = [['all', 'הכול'], ...Object.entries(TYPES)]
+    .map(([id, name]) => `<button type="button" data-type="${id}" aria-pressed="${filter === id}">${name}${id === 'all' ? '' : icon(id)}</button>`)
+    .join('');
+  const listShown = main.dataset.view === 'list' || matchMedia('(min-width: 860px)').matches;
+  if (filter !== 'all' || listShown) await data.fill(places).catch(() => {});
+  const shown = places.filter((p) => filter === 'all' || p.type === filter);
+  map.show(shown, places);
+  $('#list-title').textContent = shown.length === 1 ? 'מקום אחד מומלץ' : `${shown.length} מקומות מומלצים`;
+  $('#places').innerHTML = shown.length
+    ? shown.map((p) => `<li><button class="row" type="button" data-id="${p.id}">${row(p, icon('green', 'shield'))}</button></li>`).join('')
+    : `<li class="empty">${EMPTY}</li>`;
+}
+const row = (p, end = '') =>
+  `<span class="badge">${icon(p.type)}</span><span><b>${safe(p.name)}</b><small>${TYPES[p.type]} · ${safe(p.address)}</small></span>${end}`;
+
+async function refresh() {
+  places = await data.greenPlaces();
+  showHome();
+}
+$('#filters').onclick = (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  filter = button.dataset.type;
+  showHome();
+  $(`[data-type=${filter}]`).focus();
+};
+$('#places').onclick = (e) => {
+  const button = e.target.closest('[data-id]');
+  if (button) placePage(places.find((p) => p.id === button.dataset.id));
+};
+$('.tabs').onclick = (e) => {
+  const tab = e.target.closest('button')?.dataset.tab;
+  if (!tab) return;
+  main.dataset.view = tab;
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+  showHome();
+};
+$('#rate-button').onclick = () => choosePlace();
+
+/* ---------- sheet ---------- */
+function open(html, { back, full = true } = {}) {
+  sheet.className = full ? 'full' : '';
+  sheet.innerHTML = `<div class="sheet waves"><div class="bar">
+      ${back ? `<button class="round" type="button" data-back aria-label="חזרה">${icon('back')}</button>` : '<span class="round"></span>'}
+      ${full ? '<img class="logo" src="images/logo.png" alt="">' : ''}
+      <button class="round" type="button" data-close aria-label="סגירה">${icon('close')}</button></div>${html}</div>`;
+  $('[data-close]', sheet).onclick = () => sheet.close();
+  if (back) $('[data-back]', sheet).onclick = back;
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+  const title = $('#sheet-title', sheet);
+  title.tabIndex = -1;
+  title.focus();
+}
+sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+sheet.addEventListener('close', refresh);
+
+$('#menu').onclick = () => {
+  const soon = ['מי אנחנו', 'איך מגדירים SOS בטלפון', 'תקנון ופרטיות', 'מחיקת חשבון'];
+  open(`<h2 id="sheet-title">תפריט</h2><div class="menu">
+    <button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>
+    <button type="button" id="menu-start">חזרה למסך הפתיחה</button>
+    ${soon.map((name) => `<button type="button" disabled>${name}<small>עוד לא מוכן</small></button>`).join('')}</div>`, { full: false });
+  $('#menu-invite').onclick = invite;
+  $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
+};
+async function invite(e) {
+  const text = 'בואי להצטרף אליי ל-Woman Friendly: https://womanfriendly.org';
+  const button = e.currentTarget;
+  try {
+    await navigator.share({ text });
+  } catch (error) {
+    if (error.name === 'AbortError') return; // she closed the share window
+    await navigator.clipboard.writeText(text);
+    button.textContent = 'הקישור הועתק';
+  }
+}
+
+async function placePage(p) {
+  await data.fill([p]).catch(() => {});
+  open(`
+    <div><h2 id="sheet-title">${safe(p.name)}</h2><p class="sub">${TYPES[p.type]}</p></div>
+    <p class="line">${icon('pin')}${safe(p.address)}</p>
+    <p class="line good">${icon('green')}מומלץ על ידי נשים בקהילה</p>
+    ${p.vibes.length ? `<div class="tags" aria-label="אווירה">${p.vibes.map((v) => `<span>${VIBES[v]}</span>`).join('')}</div>` : ''}
+    ${canRate ? '<button class="primary" type="button" id="go">דרגי את המקום</button>' : ''}
+    <p class="legal">${LEGAL}</p>`, { full: false });
+  if (canRate) $('#go').onclick = () => chooseColor(p, () => placePage(p));
+}
+
+/* ---------- rating ---------- */
+function choosePlace(text = '') {
+  open(`
+    <h2 id="sheet-title">איזה מקום לדרג?</h2>
+    <label class="box">${icon('search')}<input id="query" type="search" autocomplete="off" placeholder="שם המקום" aria-label="חיפוש מקום" value="${safe(text)}"></label>
+    <div class="results" id="results" aria-live="polite"></div>`);
+  const input = $('#query');
+  const find = async () => {
+    const asked = input.value;
+    const found = await data.search(asked).catch(() => null);
+    const box = $('#results');
+    if (!box || asked !== input.value) return;
+    if (!found) { box.innerHTML = '<p class="sub">החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע.</p>'; return; }
+    box.innerHTML = found.length
+      ? found.map((p) => `<button class="row" type="button" data-id="${p.id}">${row(p)}</button>`).join('')
+      : `<p class="sub">${input.value.trim() ? 'לא מצאנו מקום כזה. אפשר לנסות שם אחר.' : LIVE ? 'מסעדות, בתי קפה וברים בכל הארץ' : 'לדוגמה: קפה, בר, לולה'}</p>`;
+    box.onclick = (e) => {
+      const button = e.target.closest('[data-id]');
+      if (button) chooseColor(found.find((p) => p.id === button.dataset.id), () => choosePlace(input.value));
+    };
+  };
+  let wait;
+  input.oninput = () => { clearTimeout(wait); wait = setTimeout(find, LIVE ? 250 : 0); };
+  input.focus();
+  find();
+}
+
+function chooseColor(p, back) {
+  open(`
+    <div class="center"><h2 id="sheet-title">איך הרגשת ב${safe(p.name)}?</h2><p class="sub">לחיצה אחת, והדירוג נשמר</p></div>
+    ${Object.entries(COLORS).map(([id, name]) => `<button class="color ${id}" type="button" data-color="${id}">${icon(id)}<b>${name}</b></button>`).join('')}
+    <p class="lock">${icon('lock')}הדירוג נשמר בלי השם שלך</p>`,
+  { back });
+  sheet.querySelectorAll('[data-color]').forEach((button) => {
+    button.onclick = async () => {
+      const color = button.dataset.color;
+      sheet.querySelectorAll('[data-color]').forEach((b) => { b.disabled = true; });
+      try { await data.rate(p.id, color); } catch (error) { return notSaved(error, p, back); }
+      if (color === 'green') askVibe(p);
+      else askReason(p, color);
+    };
+  });
+}
+
+function notSaved(error, p, back) {
+  const closed = error.message === 'closed';
+  open(`<div class="center" style="margin-top:12dvh"><h2 id="sheet-title">הדירוג לא נשמר</h2>
+    <p class="sub">${closed ? 'שמירת הדירוגים עוד לא נפתחה.' : 'משהו השתבש אצלנו. אפשר לנסות שוב.'}</p></div>
+    <div class="end"><button class="primary" type="button" id="again">${closed ? 'חזרה למפה' : 'לנסות שוב'}</button></div>`);
+  $('#again').onclick = closed ? () => sheet.close() : () => chooseColor(p, back);
+}
+
+/** A question that can always be skipped. */
+function ask({ title, note = '', options, columns = '', onSend, next }) {
+  open(`
+    <div><h2 id="sheet-title">${title}</h2><p class="sub">${note}</p></div>
+    <div class="choices ${columns}" role="group" aria-labelledby="sheet-title">
+      ${Object.entries(options).map(([id, name]) => `<button type="button" data-option="${id}" aria-pressed="false">${name}${icon('check')}</button>`).join('')}</div>
+    <div class="end"><button class="primary" type="button" id="send" disabled>שליחה</button>
+    <button class="quiet" type="button" id="skip">דילוג</button></div>`);
+  const chosen = new Set();
+  sheet.querySelectorAll('[data-option]').forEach((button) => {
+    button.onclick = () => {
+      const id = button.dataset.option;
+      if (!chosen.delete(id)) chosen.add(id);
+      button.setAttribute('aria-pressed', chosen.has(id));
+      $('#send').disabled = !chosen.size;
+    };
+  });
+  $('#send').onclick = async () => { await Promise.resolve(onSend([...chosen])).catch(() => {}); next(); };
+  $('#skip').onclick = next;
+}
+const askVibe = (p) => ask({
+  title: 'איזו אווירה יש שם?', note: 'הדירוג נשמר. אפשר לבחור כמה, או לדלג.', options: VIBES, columns: 'two',
+  onSend: (list) => data.sendVibes(p.id, list), next: () => thanksGreen(p),
+});
+const askReason = (p, color) => ask({
+  title: 'מה השפיע על התחושה שלך במקום?',
+  note: 'התשובות של כולן יחד עוזרות לנו להבין מה צריך להשתנות במקומות בילוי. התשובה שלך אנונימית, ואינה דיווח על אירוע.',
+  options: REASONS, onSend: (list) => data.sendReasons(p.id, color, list), next: () => thanksHelp(color),
+});
+
+function thanksGreen(p) {
+  open(`
+    <div class="thanks">${icon('green')}</div>
+    <div class="center"><h2 id="sheet-title">תודה ששיתפת!</h2><p>הדירוג שלך עוזר לנשים אחרות לבחור לאן לצאת.</p></div>
+    <div class="end"><button class="primary" type="button" id="invite">הזמיני חברה${icon('share')}</button>
+    <button class="quiet" type="button" id="home">חזרה למפה</button></div>`);
+  $('#home').onclick = () => { sheet.close(); map.goTo(p, true); };
+  $('#invite').onclick = invite;
+}
+
+async function thanksHelp(color) {
+  const contacts = await data.help();
+  if (color === 'red') contacts.sort((a, b) => (b.id === 'police') - (a.id === 'police'));
+  open(`
+    <div>${color === 'red'
+      ? '<h2 id="sheet-title">אפשר לפנות לעזרה</h2><p>אם את צריכה תמיכה, אלה הגורמים שאפשר לפנות אליהם. המספרים מופיעים כאן גם כטקסט.</p>'
+      : '<h2 id="sheet-title">תודה ששיתפת</h2><p>מצטערות לשמוע. הדירוג שלך נכנס לרמזור של המקום, ועוזר לנשים אחרות לבחור מקומות שבהם ירגישו בטוחות ונינוחות יותר.</p><p style="margin-top:.75rem">ואם תרצי להתייעץ או לדבר על מה שקרה, אפשר לפנות לכאן:</p>'}</div>
+    <div class="help">${contacts.map((c) => `<a href="tel:${c.number}"><span><b>${safe(c.name)}</b><small>${safe(c.note)}</small></span><span class="number" dir="ltr">${c.number}</span></a>`).join('')}</div>
+    <div class="end"><button class="secondary" type="button" id="home">חזרה למפה</button></div>`);
+  $('#home').onclick = () => sheet.close();
+}
+
+/* ---------- start ---------- */
+places = await data.greenPlaces();
+go(LIVE && location.hash === '#map' ? 'app' : 'welcome'); // #map: a look at the real map before joining opens
