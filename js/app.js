@@ -430,7 +430,7 @@ function thanksGreen(p) {
     <div class="thanks">${icon('green')}</div>
     <div class="center"><h2 id="sheet-title">תודה ששיתפת!</h2><p>הדירוג שלך עוזר לנשים אחרות לבחור לאן לצאת.</p></div>
     <div class="end"><button class="primary" type="button" id="invite">הזמיני חברה${icon('share')}</button>
-    <div class="vibes" role="group" aria-labelledby="vibes-title"><p class="sub" id="vibes-title">איזו אווירה יש שם? (לא חובה)</p>
+    <div class="vibes" role="group" aria-label="${VIBE_QUESTION}"><p class="sub" id="vibes-title" role="status">${VIBE_QUESTION}</p>
       ${Object.entries(VIBES).map(([id, name]) => `<button type="button" data-vibe="${id}" aria-pressed="false">${name}</button>`).join('')}</div>
     <div class="links"><button class="quiet" type="button" id="home">חזרה למפה</button><button class="quiet" type="button" id="cancel">ביטול הדירוג</button></div></div>`);
   $('#home').onclick = () => { justRated = p.id; sheet.close(); };
@@ -439,16 +439,24 @@ function thanksGreen(p) {
   vibePicker(p);
 }
 
+const VIBE_QUESTION = 'איזו אווירה יש שם? (לא חובה)';
 /** Every tap is saved at once, one after the other. A tap that was not saved is undone. */
 function vibePicker(p) {
   const buttons = [...sheet.querySelectorAll('[data-vibe]')];
   const chosen = () => buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.vibe);
+  const title = $('#vibes-title');
   let saved = [], saving = Promise.resolve();
   for (const button of buttons) {
     button.onclick = () => {
       button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true');
       const list = chosen();
-      saving = saving.then(() => data.sendVibes(p.id, list)).then(() => { saved = list; }, () => {
+      saving = saving.then(() => data.sendVibes(p.id, list)).then(() => {
+        saved = list;
+        title.innerHTML = list.length ? `${icon('check')}תודה, זה נשמר` : VIBE_QUESTION;
+        title.classList.toggle('saved', list.length > 0);
+      }, () => {
+        title.textContent = 'זה לא נשמר. אפשר לנסות שוב.';
+        title.classList.remove('saved');
         buttons.forEach((b) => b.setAttribute('aria-pressed', saved.includes(b.dataset.vibe)));
       });
     };
