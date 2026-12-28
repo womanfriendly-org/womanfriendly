@@ -1,4 +1,5 @@
 // The real data: places from Supabase, names from Google, ratings through the server functions.
+import { accessToken } from './auth.js';
 import { google } from './google.js';
 import { API, SUPABASE_KEY, SUPABASE_URL } from './settings.js';
 
@@ -10,14 +11,22 @@ function kind(types = []) {
   return null;
 }
 
-let session = null; // set after sign-in
-export const setSession = (value) => { session = value; };
-export const signedIn = () => Boolean(session);
+/** Her own row: gender and status. Null when she is not a member. */
+export async function me() {
+  const token = await accessToken();
+  if (!token) return null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/members?select=gender,status`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error('member');
+  return (await res.json())[0] ?? null;
+}
 
 export async function greenPlaces() {
-  if (!session) return [];
+  const token = await accessToken();
+  if (!token) return [];
   const res = await fetch(`${SUPABASE_URL}/rest/v1/places?select=id,google_place_id,lat,lng,vibes,type_override,vibe_override,manual_details`, {
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error('places');
   return (await res.json()).map((p) => ({
@@ -62,10 +71,11 @@ export async function search(text) {
 }
 
 async function send(body) {
-  if (!API || !session) throw new Error('closed');
+  const token = await accessToken();
+  if (!token) throw new Error('login');
   const res = await fetch(`${API}/api/rate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'server');
