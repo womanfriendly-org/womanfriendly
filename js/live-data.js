@@ -35,8 +35,13 @@ export async function greenPlaces() {
   }));
 }
 
-// Names, addresses and types come from Google when they are shown, and are never saved.
-// Each one is asked for once per visit, because Google charges for names.
+// Names, addresses, types and photos come from Google when they are shown, and are never saved.
+// Each one is asked for once per visit, because Google charges for names. A photo is charged when it loads.
+function photoOf([photo] = []) {
+  if (!photo) return null;
+  const by = photo.authorAttributions[0]; // Google asks to name the photographer next to the photo
+  return { src: photo.getURI({ maxWidth: 800 }), by: by?.displayName, link: by?.uri };
+}
 const details = new Map();
 export async function fill(places) {
   const { Place } = await (await google()).importLibrary('places');
@@ -44,8 +49,8 @@ export async function fill(places) {
     if (p.name) return;
     if (!details.has(p.id)) {
       const place = new Place({ id: p.id, requestedLanguage: 'he' });
-      details.set(p.id, place.fetchFields({ fields: ['displayName', 'formattedAddress', 'types'] }).then(() => ({
-        name: place.displayName, address: (place.formattedAddress ?? '').replace(/, ישראל$/, ''), type: kind(place.types),
+      details.set(p.id, place.fetchFields({ fields: ['displayName', 'formattedAddress', 'types', 'photos'] }).then(() => ({
+        name: place.displayName, address: (place.formattedAddress ?? '').replace(/, ישראל$/, ''), type: kind(place.types), photo: photoOf(place.photos),
       })));
     }
     try { Object.assign(p, await details.get(p.id)); } catch { details.delete(p.id); }

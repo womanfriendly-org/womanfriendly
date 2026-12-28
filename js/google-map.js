@@ -5,23 +5,23 @@ import { EMPTY, pinSvg } from './pin.js';
 const color = (featureType, elementType, value) => ({ featureType, elementType, stylers: [{ color: value }] });
 const hide = (featureType, elementType = 'all') => ({ featureType, elementType, stylers: [{ visibility: 'off' }] });
 const STYLE = [
-  color('all', 'labels.text.fill', '#7a5560'),
+  color('all', 'labels.text.fill', '#6F5860'),
   { featureType: 'all', elementType: 'labels.text.stroke', stylers: [{ color: '#fff8f6' }, { weight: 3 }] },
-  color('landscape', 'geometry.fill', '#fbece8'),
-  color('landscape.man_made', 'geometry.fill', '#f9e6e1'),
+  color('landscape', 'geometry.fill', '#F8E9E2'),
+  color('landscape.man_made', 'geometry.fill', '#F5E3DA'),
   color('road', 'geometry.fill', '#ffffff'),
-  color('road', 'geometry.stroke', '#f3dcd8'),
-  color('road.highway', 'geometry.fill', '#fbdfe5'),
-  color('water', 'geometry.fill', '#b9d7ec'),
+  color('road', 'geometry.stroke', '#EBDDD0'),
+  color('road.highway', 'geometry.fill', '#F6DCE3'),
+  color('water', 'geometry.fill', '#CFE3EA'),
   color('water', 'labels.text.fill', '#3f7597'),
-  color('poi.park', 'geometry.fill', '#e3e8c4'),
+  color('poi.park', 'geometry.fill', '#E2E8D8'),
   hide('poi.business'), hide('poi.medical'), hide('poi.school'), hide('poi.government'),
   hide('poi', 'labels.icon'), hide('transit', 'labels.icon'), hide('road', 'labels.icon'),
 ];
 
 export function createMap(element, onPick, { onMove = () => {}, onDrag = () => {} } = {}) {
   element.innerHTML = '<div class="google-map"></div>';
-  let map, Spot, pins = [], pending, known = null, waiting = null, me = null, dot = null, drawn = '', current;
+  let map, Spot, pins = [], pending, known = null, waiting = null, me = null, dot = null, drawn = '', current, chosen;
   const shown = () => element.offsetWidth > 0;
 
   function problem() {
@@ -84,6 +84,8 @@ export function createMap(element, onPick, { onMove = () => {}, onDrag = () => {
       const node = document.createElement('button');
       node.type = 'button';
       node.className = known && !known.has(place.id) ? 'pin new' : 'pin';
+      node.classList.toggle('on', place.id === chosen);
+      node.dataset.id = place.id;
       node.setAttribute('aria-label', place.name ?? 'מקום מומלץ');
       node.innerHTML = pinSvg;
       node.onclick = () => onPick(current.get(place.id));
@@ -97,6 +99,12 @@ export function createMap(element, onPick, { onMove = () => {}, onDrag = () => {
   start();
   return {
     fit(area) { waiting = area; fitWaiting(); },
+    /** Marks one pin and brings it to the middle. Nothing: no pin is marked. */
+    pick(place) {
+      chosen = place?.id;
+      pins.forEach(({ node }) => node.classList.toggle('on', node.dataset.id === chosen));
+      if (place) map?.panTo({ lat: place.lat, lng: place.lng });
+    },
     me(point) { me = point; if (map) putMe(); },
     show(places, all) {
       element.querySelector('.hint')?.remove();

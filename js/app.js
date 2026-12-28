@@ -1,3 +1,4 @@
+import { about } from './about.js';
 import { around, distance, holding, inside, middle } from './area.js';
 import { restore, signIn, signOut } from './auth.js';
 import { googleIcon, icon } from './icons.js';
@@ -20,6 +21,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const main = $('#main'), sheet = $('#sheet');
 let places = [], filter = 'all', canRate = true, member = null;
+let picked = null; // the place whose card is open on the map
 let area = null, me = null, justRated = null; // area: the part of the map she sees. me: known only after she asks for it
 
 /* ---------- welcome and join ---------- */
@@ -91,7 +93,9 @@ $('#menu').innerHTML = icon('menu');
 $('#rate-button').innerHTML = `${icon('plus')}דרגי מקום`;
 $('[data-tab=map]').innerHTML = `${icon('map')}מפה`;
 $('[data-tab=list]').innerHTML = `${icon('list')}רשימה`;
-const map = createMap($('#map'), placePage, {
+$('#how-link').innerHTML = `${icon('green')}<span>רק מקומות שנשים המליצו עליהם. <u>איך זה עובד?</u></span>`;
+$('#how-link').onclick = () => aboutPage({ how: true });
+const map = createMap($('#map'), pick, {
   onMove: (bounds) => { area = bounds; showHome(); },
   onDrag: () => { $('#area-input').value = ''; },
 });
@@ -157,11 +161,11 @@ $('#here').onclick = locate;
 }
 main.addEventListener('click', (e) => { if (e.target.closest('[data-everywhere]')) setArea(holding(places.filter((p) => p.lat != null))); });
 
-let turn = 0;
+let turn = 0, drawnList;
 async function showHome() {
   const mine = ++turn; // the map moves faster than names arrive, and only the last call may draw
-  $('#filters').innerHTML = [['all', 'הכול'], ...Object.entries(TYPES)]
-    .map(([id, name]) => `<button type="button" data-type="${id}" aria-pressed="${filter === id}">${name}${id === 'all' ? '' : icon(id)}</button>`)
+  $('#filters').innerHTML = Object.entries(TYPES)
+    .map(([id, name]) => `<button type="button" data-type="${id}" aria-pressed="${filter === id}">${icon(id)}${name}</button>`)
     .join('');
   const listShown = main.dataset.view === 'list' || matchMedia('(min-width: 860px)').matches;
   const near = places.filter((p) => inside(p, area));
@@ -169,21 +173,49 @@ async function showHome() {
   if (mine !== turn) return;
   const fits = (p) => filter === 'all' || p.type === filter;
   map.show(places.filter(fits), places);
+  if (picked && !fits(picked)) pick(null);
   const from = me && inside(me, area) ? me : area && middle(area);
   const shown = near.filter(fits);
   if (from) shown.sort((a, b) => distance(a, from) - distance(b, from));
   const elsewhere = !shown.length && places.some((p) => p.lat != null);
   $('.elsewhere').hidden = !elsewhere;
   $('#list-title').textContent = shown.length === 1 ? 'מקום אחד מומלץ באזור הזה' : `${shown.length} מקומות מומלצים באזור הזה`;
-  $('#places').innerHTML = shown.length
-    ? shown.map((p) => `<li><button class="row" type="button" data-id="${p.id}">${row(p, icon('green', 'shield'))}</button></li>`).join('')
+  const html = shown.length
+    ? shown.map((p) => `<li class="card"><button type="button" data-id="${p.id}">${photo(p)}<span class="info"><span><b>${safe(p.name)}</b><small>${where(p)}</small></span><span class="good-tag">${icon('green')}מומלץ</span></span></button>${credit(p)}</li>`).join('')
     : `<li class="empty">${elsewhere ? 'אין כאן עדיין מקומות מומלצים. אפשר לחפש אזור אחר.<button class="quiet" type="button" data-everywhere>להראות את כל המקומות</button>' : EMPTY}</li>`;
+  if (drawnList !== html) $('#places').innerHTML = html; // the same photos are not asked for again
+  drawnList = html;
 }
-const row = (p, end = '') =>
-  `<span class="badge">${icon(p.type)}</span><span><b>${safe(p.name)}</b><small>${TYPES[p.type]} · ${safe(p.address)}</small></span>${end}`;
+const row = (p) =>
+  `<span class="badge">${icon(p.type)}</span><span><b>${safe(p.name)}</b><small>${where(p)}</small></span>`;
+const where = (p) => `${TYPES[p.type]} · ${safe(p.address)}`;
+/** Loaded only when it is about to be seen, because every photo costs. Without one, a drawing of the type. */
+const photo = (p) => `<span class="picture">${icon(p.type)}${p.photo ? `<img src="${safe(p.photo.src)}" alt="" loading="lazy">` : ''}</span>`;
+const credit = (p) => (p.photo?.by ? `<a class="credit" href="${safe(p.photo.link ?? '#')}" target="_blank" rel="noopener">צילום: <bdi>${safe(p.photo.by)}</bdi></a>` : '');
+document.addEventListener('error', (e) => { if (e.target.matches?.('.picture img')) e.target.remove(); }, true);
+
+/* ---------- the card on the map ---------- */
+async function pick(p) {
+  $('.map-card')?.remove();
+  main.classList.toggle('picked', Boolean(p));
+  picked = p;
+  map.pick(p);
+  if (!p) return;
+  await data.fill([p]).catch(() => {});
+  if (picked !== p) return;
+  $('.map-card')?.remove();
+  $('#map').insertAdjacentHTML('beforeend', `<div class="map-card" role="group" aria-label="${safe(p.name)}" tabindex="-1">
+    <div class="card-top">${photo(p)}<div><b>${safe(p.name)}</b><small>${where(p)}</small><span class="good-tag">${icon('green')}מומלץ</span></div>
+    <button class="round" type="button" data-unpick aria-label="סגירה">${icon('close')}</button></div>
+    <button class="primary" type="button" data-details>לפרטי המקום</button>${credit(p)}</div>`);
+  $('[data-details]').onclick = () => placePage(p);
+  $('[data-unpick]').onclick = () => { pick(null); $(`#map .pin[data-id="${CSS.escape(p.id)}"]`)?.focus(); };
+  $('.map-card').focus({ preventScroll: true });
+}
 
 async function refresh() {
   places = await data.greenPlaces();
+  if (picked) pick(places.find((p) => p.id === picked.id && p.id !== justRated) ?? null);
   const rated = justRated && places.find((p) => p.id === justRated && p.lat != null);
   justRated = null;
   if (rated) setArea(around(rated, 0.8)); // she sees the place she has just added
@@ -192,9 +224,10 @@ async function refresh() {
 $('#filters').onclick = (e) => {
   const button = e.target.closest('button');
   if (!button) return;
-  filter = button.dataset.type;
+  const { type } = button.dataset;
+  filter = filter === type ? 'all' : type; // a second tap shows everything again
   showHome();
-  $(`[data-type=${filter}]`).focus();
+  $(`[data-type=${type}]`).focus();
 };
 $('#places').onclick = (e) => {
   const button = e.target.closest('[data-id]');
@@ -228,15 +261,22 @@ sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); 
 sheet.addEventListener('close', refresh);
 
 $('#menu').onclick = () => {
-  const soon = ['מי אנחנו', 'איך מגדירים SOS בטלפון', 'תקנון ופרטיות', 'מחיקת חשבון'];
+  const soon = ['איך מגדירים SOS בטלפון', 'תקנון ופרטיות', 'מחיקת חשבון'];
   open(`<h2 id="sheet-title">תפריט</h2><div class="menu">
+    <button type="button" id="menu-about">קראי עלינו</button>
     <button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>
     ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}
     ${soon.map((name) => `<button type="button" disabled>${name}<small>עוד לא מוכן</small></button>`).join('')}</div>`, { full: false });
+  $('#menu-about').onclick = () => aboutPage();
   $('#menu-invite').onclick = invite;
   if (member) $('#menu-out').onclick = async () => { member = null; data.forget(); await signOut(); sheet.close(); go('welcome'); };
   else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
 };
+function aboutPage({ how = false } = {}) {
+  open(`${about(COLORS)}<button class="primary" type="button" id="home">למקומות</button>`);
+  $('#home').onclick = () => sheet.close();
+  if (how) { $('#how').scrollIntoView(); $('#how').focus({ preventScroll: true }); }
+}
 async function invite(e) {
   const text = 'הוזמנת להצטרף לקהילת Woman Friendly: נשים שמדרגות יחד מקומות בילוי ומשפיעות על תרבות הבילוי.\nhttps://womanfriendly.org';
   const button = e.currentTarget;
@@ -256,14 +296,28 @@ async function invite(e) {
 
 async function placePage(p) {
   await data.fill([p]).catch(() => {});
+  const text = encodeURIComponent(`${p.name}, ${p.address}`);
+  const google = `https://www.google.com/maps/search/?api=1&query=${text}${LIVE ? `&query_place_id=${encodeURIComponent(p.id)}` : ''}`;
+  const waze = `https://waze.com/ul?${p.lat == null ? `q=${text}` : `ll=${p.lat},${p.lng}`}&navigate=yes`;
   open(`
-    <div><h2 id="sheet-title">${safe(p.name)}</h2><p class="sub">${TYPES[p.type]}</p></div>
-    <p class="line">${icon('pin')}${safe(p.address)}</p>
+    <div class="gallery">${photo(p)}${credit(p)}</div>
+    <div><h2 id="sheet-title">${safe(p.name)}</h2><p class="line sub">${icon('pin')}${safe(p.address)}</p></div>
+    <div class="traits"><span>${icon(p.type)}${TYPES[p.type]}</span>${p.vibes.map((v) => `<span>${icon(v)}${VIBES[v]}</span>`).join('')}</div>
+    <div class="chips"><a href="${waze}" target="_blank" rel="noopener">${icon('nav')}Waze</a>
+      <a href="${google}" target="_blank" rel="noopener">${icon('pin')}Google Maps</a>
+      <button type="button" id="share">${icon('share')}<span>שיתוף</span></button></div>
     <p class="line good">${icon('green')}מומלץ על ידי נשים בקהילה</p>
-    ${p.vibes.length ? `<div class="tags" aria-label="אווירה">${p.vibes.map((v) => `<span>${VIBES[v]}</span>`).join('')}</div>` : ''}
-    ${canRate ? '<button class="primary" type="button" id="go">דרגי את המקום</button>' : ''}
-    <p class="legal">${LEGAL}</p>`, { full: false });
+    ${canRate ? `<button class="primary" type="button" id="go">דרגי את המקום</button>` : ''}
+    <p class="legal">${LEGAL}</p>`);
   if (canRate) $('#go').onclick = () => chooseColor(p, () => placePage(p));
+  $('#share').onclick = async () => {
+    const place = `${p.name}, ${p.address}\n${google}`;
+    try { await navigator.share({ text: place }); } catch (error) {
+      if (error.name === 'AbortError') return;
+      const said = await navigator.clipboard.writeText(place).then(() => 'הועתק', () => 'לא הצליח');
+      if ($('#share span')) $('#share span').textContent = said;
+    }
+  };
 }
 
 /* ---------- rating ---------- */
