@@ -71,8 +71,8 @@ export async function search(text, near) {
     .filter((p) => p?.type);
 }
 
-// Google's own '(regions)' group leaves neighbourhoods out.
-const AREAS = ['locality', 'sublocality', 'neighborhood', 'sublocality_level_1', 'administrative_area_level_2'];
+// Google allows five types. Its own '(regions)' group leaves neighbourhoods and streets out.
+const AREAS = ['locality', 'sublocality', 'neighborhood', 'route', 'administrative_area_level_2'];
 let areaToken;
 export async function searchAreas(text) {
   const input = text.trim();

@@ -98,7 +98,7 @@ const map = createMap($('#map'), placePage, {
 $('#map').insertAdjacentHTML('beforeend', '<button class="elsewhere" type="button" data-everywhere hidden>אין כאן עדיין מקומות. להראות את כולם</button>');
 
 /* ---------- where: her location, or an area by name ---------- */
-$('#area').innerHTML = `<label class="box">${icon('search')}<input id="area-input" type="search" autocomplete="off" placeholder="עיר, שכונה או אזור" aria-label="חיפוש עיר, שכונה או אזור"></label>
+$('#area').innerHTML = `<label class="box">${icon('search')}<input id="area-input" type="search" autocomplete="off" placeholder="עיר, שכונה או רחוב" aria-label="חיפוש עיר, שכונה או רחוב"></label>
   <button class="here" type="button" id="here" aria-label="המיקום שלי">${icon('here')}</button>
   <div class="area-results" id="area-results" aria-live="polite" hidden></div>`;
 function setArea(bounds) {
@@ -114,7 +114,7 @@ function locate() {
   const button = $('#here');
   button.disabled = true;
   const done = (message) => { button.disabled = false; areaResults(message ? `<p>${message}</p>` : ''); };
-  const failed = () => done('לא קיבלנו את המיקום שלך. אפשר לאשר אותו בהגדרות הטלפון, או לחפש עיר או שכונה.');
+  const failed = () => done('לא קיבלנו את המיקום שלך. אפשר לאשר אותו בהגדרות הטלפון, או לחפש עיר, שכונה או רחוב.');
   if (!navigator.geolocation) return failed();
   navigator.geolocation.getCurrentPosition(({ coords }) => {
     me = { lat: coords.latitude, lng: coords.longitude };
@@ -136,7 +136,7 @@ $('#here').onclick = locate;
     if (!asked.trim()) return areaResults('');
     areaResults(found.length
       ? found.map((a, i) => `<button type="button" data-area="${i}"><b>${safe(a.name)}</b><small>${safe(a.address)}</small></button>`).join('')
-      : `<p>${areas ? 'לא מצאנו אזור כזה.' : 'החיפוש לא זמין כרגע.'}</p>`);
+      : `<p>${areas ? 'לא מצאנו עיר, שכונה או רחוב בשם הזה.' : 'החיפוש לא זמין כרגע.'}</p>`);
   };
   const choose = async (choice) => {
     input.value = choice.name;
