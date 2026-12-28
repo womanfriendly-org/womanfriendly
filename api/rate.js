@@ -24,7 +24,9 @@ export default handler(async (req) => {
   const placeId = body.google_place_id;
   if (typeof placeId !== 'string' || !/^[\w-]{10,300}$/.test(placeId)) return fail(400, 'place');
 
-  if (body.action === 'rate') return rate(member, placeId, body.color);
+  if (body.action === 'rate') return rate(member, placeId, body.color, body.answer_id);
+  if (body.action === 'mine') return mine(member, placeId);
+  if (body.action === 'cancel') return cancel(member, placeId, body.answer_id);
   if (body.action === 'vibes') return vibes(member, placeId, body.vibes);
   if (body.action === 'reasons') return reasons(member, placeId, body.reasons);
   return fail(400, 'action');
@@ -39,7 +41,34 @@ const lastRating = async (member, place) =>
       '&select=id,color,created_at,updated_at&order=created_at.desc&limit=1',
   ))[0];
 
-async function rate(member, googleId, color) {
+/** Her last rating of this place, while it can still be changed or cancelled. */
+async function openRating(member, place) {
+  const last = place && (await lastRating(member, place));
+  return last && Date.now() - Date.parse(last.created_at) < config.correction_hours * HOUR ? last : null;
+}
+
+/** The answer's random id is known only to her own device. The place must match too. */
+async function removeAnswer(place, id) {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) return;
+  await db(`answers?id=eq.${id}&place_id=eq.${place.id}`, { method: 'DELETE' });
+}
+
+async function mine(member, googleId) {
+  const last = await openRating(member, await findPlace(googleId));
+  return { color: last?.color ?? null };
+}
+
+async function cancel(member, googleId, answerId) {
+  const place = await findPlace(googleId);
+  const last = await openRating(member, place);
+  if (!last) return fail(409, 'no_rating');
+  await db(`ratings?id=eq.${last.id}`, { method: 'DELETE' });
+  await removeAnswer(place, answerId);
+  await refreshPlace(place.id, config);
+  return { ok: true };
+}
+
+async function rate(member, googleId, color, answerId) {
   if (!COLORS.includes(color)) return fail(400, 'color');
   const now = Date.now();
 
@@ -60,14 +89,13 @@ async function rate(member, googleId, color) {
     });
   }
 
-  const last = await lastRating(member, place);
-  const isCorrection =
-    last && now - Date.parse(last.created_at) < config.correction_hours * HOUR;
-  if (isCorrection) {
+  const last = await openRating(member, place);
+  if (last) {
     await db(`ratings?id=eq.${last.id}`, {
       method: 'PATCH',
       body: { color, vibes: [], ignored: false, updated_at: new Date(now).toISOString() },
     });
+    await removeAnswer(place, answerId);
   } else {
     await db('ratings', {
       method: 'POST',
@@ -97,13 +125,16 @@ async function vibes(member, googleId, list) {
   return { ok: true };
 }
 
-/** Saved with place, colour and month only. Nothing links it to her or to her rating. */
+/**
+ * Saved with place, colour and month only. Nothing in the database links it to her or to her rating.
+ * The id goes back to her device alone, so that she can still take the answer back.
+ */
 async function reasons(member, googleId, list) {
   const chosen = picked(list, REASONS);
   if (!chosen) return fail(400, 'reasons');
   const fresh = await freshRating(member, googleId);
   if (!fresh || fresh.last.color === 'green') return fail(409, 'no_rating');
-  await db('answers', {
+  const [answer] = await db('answers', {
     method: 'POST',
     body: {
       place_id: fresh.place.id,
@@ -112,5 +143,5 @@ async function reasons(member, googleId, list) {
       reasons: chosen,
     },
   });
-  return { ok: true };
+  return { ok: true, answer_id: answer.id };
 }
