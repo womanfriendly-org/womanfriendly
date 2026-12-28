@@ -262,6 +262,42 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
 .menu button:disabled { color: var(--muted); cursor: default; font-weight: 400; }
 .menu small { font-weight: 400; font-size: .875rem; }
 
+/* setting up the SOS of the phone */
+.sos { display: grid; justify-items: center; gap: .8rem; margin-block: auto; }
+.sos-badge { width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; background: var(--rose-soft); color: var(--wine); }
+.sos-badge .icon { width: 80px; height: 80px; stroke-width: 1.2; }
+.sheet .sos h2 { font-size: 2rem; }
+.sos .lead { font-size: 1.2rem; font-weight: 700; color: var(--wine); text-wrap: balance; }
+.sos p { max-width: 21rem; }
+.sos-end { gap: .7rem; }
+.note { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; border-radius: 16px; background: #F6E4DA; font-size: .9375rem; }
+.note .icon { color: var(--wine); }
+.note a { display: inline-block; padding: .3rem 0; color: var(--wine); font-weight: 700; }
+.sos-phones, .sos-steps { display: grid; gap: .75rem; margin: 0; padding: 0; }
+.sos-phones button, .sos-steps li { display: flex; align-items: center; gap: .9rem; padding: .9rem 1rem; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-align: start; }
+.sos-phones button { min-height: 84px; }
+.sos-phones button:hover { border-color: var(--wine); }
+.sos-phones b { display: block; font-size: 1.2rem; color: var(--wine); }
+.sos-phones button > .icon { margin-inline-start: auto; color: var(--wine); }
+.sos-steps { list-style: none; counter-reset: step; }
+.sos-steps li::before { content: counter(step); counter-increment: step; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--wine); color: #fff; display: grid; place-items: center; font-weight: 700; }
+.sos-steps li > span:first-of-type { flex: 1; min-width: 0; }
+.sos-steps b { color: var(--wine); }
+.sos-steps small, .sos-phones small { display: block; color: var(--muted); font-size: .9375rem; }
+.look { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: #c62828; }
+.look.gear { background: #5d6068; }
+.switch { flex: none; width: 48px; height: 28px; border-radius: 99px; background: radial-gradient(circle at 34px 14px, #fff 11px, #2f8f3a 12px); }
+.sos-screen { width: min(100%, 290px); margin: 0 auto; padding: 1rem .9rem .2rem; display: grid; gap: .6rem; border: 3px solid #5a4a50; border-bottom: 0; border-radius: 28px 28px 0 0; background: #fff; overflow: hidden; }
+.sos-screen > b { padding-inline-start: .3rem; color: var(--ink); }
+.sos-screen i { height: 34px; border-radius: 12px; background: #f0eaec; }
+.sos-screen span { display: flex; align-items: center; gap: .6rem; min-height: 46px; padding: 0 .7rem; border: 2px solid #c62828; border-radius: 14px; font-weight: 700; color: var(--ink); }
+.sos-screen span .icon:first-child { color: #c62828; }
+.sos-screen span .icon:last-child { margin-inline-start: auto; width: 1.1em; }
+.sos-tip { padding: .9rem 1rem; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.sos-tip.rose { display: flex; align-items: center; gap: .9rem; background: var(--rose-soft); border-color: transparent; }
+.sos-tip b { color: var(--wine); }
+.sos-tip .icon { width: 2em; height: 2em; color: var(--wine); }
+
 .terms { max-width: 640px; margin: 0 auto; padding: 1.2rem 1.5rem 3rem; display: grid; gap: .7rem; }
 .terms .logo { display: block; margin: 0 auto; }
 .terms h1 { font-size: 1.9rem; text-align: center; }
