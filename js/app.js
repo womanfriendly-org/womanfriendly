@@ -38,6 +38,7 @@ function go(page) {
 $('[data-join=google]').innerHTML = `הצטרפי עם Google${googleIcon}`;
 $('[data-join=phone]').innerHTML = `הצטרפי עם טלפון${icon('phone')}`;
 for (const button of document.querySelectorAll('[data-join]')) button.onclick = LIVE ? notOpen : joinForm;
+$('#welcome-about').onclick = () => aboutPage();
 $('#login').onclick = LIVE ? () => signIn().catch(signInFailed) : () => go('app');
 
 function notOpen() {
@@ -273,7 +274,7 @@ $('#menu').onclick = () => {
   else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
 };
 function aboutPage({ how = false } = {}) {
-  open(`${about(COLORS)}<button class="primary" type="button" id="home">למקומות</button>`);
+  open(`${about(COLORS)}<button class="primary" type="button" id="home">${document.body.dataset.page === 'app' ? 'למקומות' : 'חזרה'}</button>`);
   $('#home').onclick = () => sheet.close();
   if (how) { $('#how').scrollIntoView(); $('#how').focus({ preventScroll: true }); }
 }
