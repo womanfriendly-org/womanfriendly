@@ -163,8 +163,13 @@ async function invite(e) {
     await navigator.share({ text });
   } catch (error) {
     if (error.name === 'AbortError') return; // she closed the share window
-    await navigator.clipboard.writeText(text);
-    button.textContent = 'הקישור הועתק';
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = 'הקישור הועתק';
+    } catch { // this browser can neither share nor copy, so the address itself is shown
+      if (button.nextElementSibling?.id === 'invite-link') return;
+      button.insertAdjacentHTML('afterend', '<p class="sub center" id="invite-link" role="status">אפשר לשלוח לחברה את הכתובת: <b dir="ltr">womanfriendly.org</b></p>');
+    }
   }
 }
 
