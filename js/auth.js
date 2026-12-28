@@ -1,8 +1,8 @@
 // Sign-in with Google, through Supabase. The session stays on this device only.
-import { SUPABASE_KEY, SUPABASE_URL } from './settings.js';
+import { GOOGLE_CLIENT, SUPABASE_KEY, SUPABASE_URL } from './settings.js';
 
 const SESSION = 'wf-session';
-const VERIFIER = 'wf-verifier';
+const STARTED = 'wf-sign-in';
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key, value) => {
   try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* private window */ }
@@ -27,29 +27,32 @@ async function requestToken(type, body) {
   keep({ access_token, refresh_token, expires_at: Date.now() + expires_in * 1000 });
 }
 
-/** Leaves for Google. She comes back to the site with a one-time code. */
+const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
+
+/** Leaves for Google. She comes back straight to our own address, so that is the name Google shows her. */
 export async function signIn() {
-  const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
-  write(VERIFIER, verifier);
-  const query = new URLSearchParams({
-    provider: 'google', redirect_to: `${location.origin}/`,
-    code_challenge: base64url(new Uint8Array(hash)), code_challenge_method: 's256',
-  });
-  location.assign(`${SUPABASE_URL}/auth/v1/authorize?${query}`);
+  const state = random(), nonce = random();
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
+  write(STARTED, JSON.stringify({ state, nonce }));
+  location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+    client_id: GOOGLE_CLIENT, redirect_uri: `${location.origin}/`, response_type: 'id_token',
+    scope: 'openid email profile', state, hl: 'he',
+    nonce: [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join(''),
+  })}`);
 }
+
+/** True when this page was opened by Google, at the end of a sign-in. */
+export const returning = () => /[#&](id_token|error)=/.test(location.hash);
 
 /** Runs once when the site opens. Finishes a sign-in, or brings back a saved session. */
 export async function restore() {
-  const back = new URLSearchParams(location.search);
-  const code = back.get('code');
-  const failed = back.has('error');
-  if (code || failed) history.replaceState(null, '', location.pathname);
-  if (failed) throw new Error('auth');
-  if (code) {
-    const verifier = read(VERIFIER);
-    write(VERIFIER, null);
-    return requestToken('pkce', { auth_code: code, code_verifier: verifier });
+  if (returning()) {
+    const back = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname);
+    const started = JSON.parse(read(STARTED) ?? 'null');
+    write(STARTED, null);
+    if (!back.has('id_token') || !started || back.get('state') !== started.state) throw new Error('auth');
+    return requestToken('id_token', { provider: 'google', id_token: back.get('id_token'), nonce: started.nonce });
   }
   try { session = JSON.parse(read(SESSION)); } catch { session = null; }
 }

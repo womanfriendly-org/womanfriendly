@@ -1,6 +1,6 @@
 import { about } from './about.js';
 import { around, distance, holding, inside, middle } from './area.js';
-import { restore, signIn, signOut } from './auth.js';
+import { restore, returning, signIn, signOut } from './auth.js';
 import { googleIcon, icon } from './icons.js';
 import { EMPTY } from './pin.js';
 import { LIVE } from './settings.js';
@@ -473,7 +473,7 @@ async function thanksHelp(p, color) {
 if (LIVE) {
   let failed = false, stranger = false;
   try {
-    const arriving = new URLSearchParams(location.search).has('code');
+    const arriving = returning();
     await restore();
     const row = await data.me();
     if (row?.status === 'approved') {
