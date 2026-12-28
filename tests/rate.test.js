@@ -46,12 +46,13 @@ globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) 
   }));
   if (method === 'POST') {
     const stamp = new Date().toISOString();
-    const row = { id: `r${++seq}`, ...(rows === tables.answers ? {} : { created_at: stamp, updated_at: stamp }), ...JSON.parse(body) };
+    const row = { id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, ...(rows === tables.answers ? {} : { created_at: stamp, updated_at: stamp }), ...JSON.parse(body) };
     if (rows === tables.places) Object.assign(row, { status: 'none', drop_count: 0 });
     if (rows === tables.ratings) Object.assign(row, { ignored: false, vibes: [] });
     rows.push(row);
     return json([row], 201);
   }
+  if (method === 'DELETE') found.forEach((row) => rows.splice(rows.indexOf(row), 1));
   if (method === 'PATCH') found.forEach((row) => Object.assign(row, JSON.parse(body)));
   if (target.searchParams.get('order')) found.sort((a, b) => b.created_at.localeCompare(a.created_at));
   return json(found);
@@ -117,6 +118,45 @@ test('a place outside Israel or of another type is refused', async () => {
   googleAnswer.addressComponents[0].shortText = 'GR';
   assert.equal((await rate('dana', 'green')).code, 400);
   assert.equal(tables.places.length, 0);
+});
+test('cancel deletes the rating and the anonymous answer, and the place returns', async () => {
+  await rate('dana', 'green');
+  await rate('noa', 'red');
+  const { body } = await call('noa', { action: 'reasons', reasons: ['staff'] });
+  assert.equal((await call('noa', { action: 'mine' })).body.color, 'red');
+  assert.equal((await call('noa', { action: 'cancel', answer_id: body.answer_id })).code, 200);
+  assert.equal(tables.ratings.length, 1);
+  assert.equal(tables.answers.length, 0);
+  assert.equal(tables.places[0].status, 'green');
+  assert.equal(tables.places[0].drop_count, 0);
+  assert.equal((await call('noa', { action: 'mine' })).body.color, null);
+  assert.equal((await call('noa', { action: 'cancel' })).code, 409);
+});
+test('a changed rating takes its old answer with it', async () => {
+  await rate('noa', 'red');
+  const { body } = await call('noa', { action: 'reasons', reasons: ['staff'] });
+  await call('noa', { action: 'rate', color: 'green', answer_id: body.answer_id });
+  assert.equal(tables.answers.length, 0);
+  assert.equal(tables.places[0].status, 'green');
+});
+test('after 24 hours a rating can no longer be cancelled', async () => {
+  await rate('dana', 'green');
+  tables.ratings[0].created_at = new Date(Date.now() - 25 * 3600000).toISOString();
+  assert.equal((await call('dana', { action: 'mine' })).body.color, null);
+  assert.equal((await call('dana', { action: 'cancel' })).code, 409);
+  assert.equal(tables.ratings.length, 1);
+});
+test('a broken answer id does not stop the cancelling', async () => {
+  await rate('dana', 'green');
+  await rate('noa', 'red');
+  assert.equal((await call('noa', { action: 'cancel', answer_id: 'x&color=eq.red' })).code, 200);
+  assert.equal(tables.places[0].status, 'green');
+});
+test('nobody can cancel the rating of another woman', async () => {
+  await rate('dana', 'green');
+  assert.equal((await call('noa', { action: 'cancel' })).code, 409);
+  assert.equal((await call('noa', { action: 'mine' })).body.color, null);
+  assert.equal(tables.ratings.length, 1);
 });
 test('bad input is refused', async () => {
   assert.equal((await rate('dana', 'blue')).code, 400);
