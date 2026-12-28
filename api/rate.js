@@ -88,7 +88,7 @@ async function freshRating(member, googleId) {
 }
 
 async function vibes(member, googleId, list) {
-  const chosen = picked(list, VIBES);
+  const chosen = Array.isArray(list) && !list.length ? [] : picked(list, VIBES); // empty: she took them all back
   if (!chosen) return fail(400, 'vibes');
   const fresh = await freshRating(member, googleId);
   if (fresh?.last.color !== 'green') return fail(409, 'no_rating');
