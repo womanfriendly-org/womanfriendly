@@ -90,7 +90,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .options input:focus-visible + span { outline: 3px solid var(--wine); outline-offset: 2px; }
 .check, .field .check { display: flex; align-items: center; gap: .75rem; min-height: 40px; color: var(--ink); cursor: pointer; }
 .check input { width: 24px; height: 24px; margin: 0; accent-color: var(--wine); flex: none; }
+.check a { color: var(--wine); font-weight: 700; }
 .error { color: #b3261e; font-size: .9375rem; font-weight: 600; margin-top: .3rem; }
+
+.code { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+.code bdi { white-space: nowrap; }
+.code input { font-size: 1.25rem; letter-spacing: .06em; }
 
 /* home */
 .app { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
@@ -252,9 +257,18 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
 .help a:hover { border-color: var(--wine); }
 .help small { display: block; color: var(--muted); font-size: .875rem; }
 .help .number { font-weight: 700; font-size: 1.4rem; color: var(--wine); }
+.menu a { min-height: 54px; display: flex; align-items: center; border-bottom: 1px solid #f0dadf; font-weight: 600; color: var(--ink); text-decoration: none; }
 .menu button { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f0dadf; font-weight: 600; color: var(--ink); }
 .menu button:disabled { color: var(--muted); cursor: default; font-weight: 400; }
 .menu small { font-weight: 400; font-size: .875rem; }
+
+.terms { max-width: 640px; margin: 0 auto; padding: 1.2rem 1.5rem 3rem; display: grid; gap: .7rem; }
+.terms .logo { display: block; margin: 0 auto; }
+.terms h1 { font-size: 1.9rem; text-align: center; }
+.terms h2 { font-size: 1.35rem; margin-top: 1rem; }
+.terms p, .terms li { line-height: 1.75; }
+.terms ul { list-style: disc; padding-inline-start: 1.3rem; }
+.terms a { color: var(--wine); font-weight: 700; }
 
 /* short phones */
 @media (max-height: 640px) {
