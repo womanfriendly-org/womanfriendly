@@ -152,13 +152,16 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
 .lock { display: flex; align-items: center; justify-content: center; gap: .5rem; color: var(--ink); padding: .25rem 0 .5rem; }
 
 .choices { display: grid; gap: .6rem; }
-.choices.two { grid-template-columns: 1fr 1fr; }
 .choices button { min-height: 52px; padding: .5rem 1.1rem; border-radius: 16px; background: #fffaf9; border: 1px solid var(--line); color: var(--ink); text-align: start; display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-weight: 600; }
 .choices button .icon { visibility: hidden; }
 .choices button[aria-pressed=true] { border-color: var(--rose); background: var(--rose); }
 .choices button[aria-pressed=true] .icon { visibility: visible; }
 .end { margin-top: auto; display: grid; gap: .3rem; }
 
+.vibes { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin: 1.1rem 0 .4rem; }
+.vibes .sub { width: 100%; text-align: center; margin: 0; font-size: .9375rem; }
+.vibes button { min-height: 44px; padding: 0 1rem; border-radius: 99px; background: #fffaf9; border: 1px solid var(--line); color: var(--ink); font-size: .9375rem; font-weight: 600; }
+.vibes button[aria-pressed=true] { background: var(--rose); border-color: var(--wine); }
 .thanks { align-self: center; width: 116px; height: 116px; margin-top: 8dvh; border-radius: 50%; display: grid; place-items: center; background: #efefe0; color: var(--green); }
 .thanks .icon { width: 66px; height: 66px; stroke-width: 1.5; }
 .help { display: grid; gap: .6rem; }
