@@ -218,7 +218,7 @@ function chooseColor(p, back) {
       const color = button.dataset.color;
       sheet.querySelectorAll('[data-color]').forEach((b) => { b.disabled = true; });
       try { await data.rate(p.id, color); } catch (error) { return notSaved(error, p, back); }
-      if (color === 'green') askVibe(p);
+      if (color === 'green') thanksGreen(p);
       else askReason(p, color);
     };
   });
@@ -233,10 +233,10 @@ function notSaved(error, p, back) {
 }
 
 /** A question that can always be skipped. */
-function ask({ title, note = '', options, columns = '', onSend, next }) {
+function ask({ title, note = '', options, onSend, next }) {
   open(`
     <div><h2 id="sheet-title">${title}</h2><p class="sub">${note}</p></div>
-    <div class="choices ${columns}" role="group" aria-labelledby="sheet-title">
+    <div class="choices" role="group" aria-labelledby="sheet-title">
       ${Object.entries(options).map(([id, name]) => `<button type="button" data-option="${id}" aria-pressed="false">${name}${icon('check')}</button>`).join('')}</div>
     <div class="end"><button class="primary" type="button" id="send" disabled>שליחה</button>
     <button class="quiet" type="button" id="skip">דילוג</button></div>`);
@@ -252,10 +252,6 @@ function ask({ title, note = '', options, columns = '', onSend, next }) {
   $('#send').onclick = async () => { await Promise.resolve(onSend([...chosen])).catch(() => {}); next(); };
   $('#skip').onclick = next;
 }
-const askVibe = (p) => ask({
-  title: 'איזו אווירה יש שם?', note: 'הדירוג נשמר. אפשר לבחור כמה, או לדלג.', options: VIBES, columns: 'two',
-  onSend: (list) => data.sendVibes(p.id, list), next: () => thanksGreen(p),
-});
 const askReason = (p, color) => ask({
   title: 'מה השפיע על התחושה שלך במקום?',
   note: 'התשובות של כולן יחד עוזרות לנו להבין מה צריך להשתנות במקומות בילוי. התשובה שלך אנונימית, ואינה דיווח על אירוע.',
@@ -267,9 +263,28 @@ function thanksGreen(p) {
     <div class="thanks">${icon('green')}</div>
     <div class="center"><h2 id="sheet-title">תודה ששיתפת!</h2><p>הדירוג שלך עוזר לנשים אחרות לבחור לאן לצאת.</p></div>
     <div class="end"><button class="primary" type="button" id="invite">הזמיני חברה${icon('share')}</button>
+    <div class="vibes" role="group" aria-labelledby="vibes-title"><p class="sub" id="vibes-title">איזו אווירה יש שם? (לא חובה)</p>
+      ${Object.entries(VIBES).map(([id, name]) => `<button type="button" data-vibe="${id}" aria-pressed="false">${name}</button>`).join('')}</div>
     <button class="quiet" type="button" id="home">חזרה למפה</button></div>`);
   $('#home').onclick = () => { sheet.close(); map.goTo(p, true); };
   $('#invite').onclick = invite;
+  vibePicker(p);
+}
+
+/** Every tap is saved at once, one after the other. A tap that was not saved is undone. */
+function vibePicker(p) {
+  const buttons = [...sheet.querySelectorAll('[data-vibe]')];
+  const chosen = () => buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.vibe);
+  let saved = [], saving = Promise.resolve();
+  for (const button of buttons) {
+    button.onclick = () => {
+      button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true');
+      const list = chosen();
+      saving = saving.then(() => data.sendVibes(p.id, list)).then(() => { saved = list; }, () => {
+        buttons.forEach((b) => b.setAttribute('aria-pressed', saved.includes(b.dataset.vibe)));
+      });
+    };
+  }
 }
 
 async function thanksHelp(color) {
