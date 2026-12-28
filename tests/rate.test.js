@@ -105,6 +105,9 @@ test('vibes only after green, reasons only after orange or red', async () => {
   assert.equal((await call('dana', { action: 'reasons', reasons: ['staff'] })).code, 409);
   assert.equal((await call('dana', { action: 'vibes', vibes: ['date'] })).code, 200);
   assert.deepEqual(tables.places[0].vibes, ['date']);
+  assert.equal((await call('dana', { action: 'vibes', vibes: [] })).code, 200);
+  assert.deepEqual(tables.places[0].vibes, []);
+  assert.equal((await call('dana', { action: 'vibes', vibes: ['other'] })).code, 400);
   assert.equal((await call('noa', { action: 'vibes', vibes: ['date'] })).code, 409);
 });
 test('a place outside Israel or of another type is refused', async () => {
