@@ -78,12 +78,37 @@ async function send(body) {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'server');
+  const answer = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(answer.error ?? 'server');
+  return answer;
 }
+
+// The server cannot tell which anonymous answer is hers. Only this device remembers it, for a day.
+const ANSWERS = 'wf-answers';
+function answers() {
+  try {
+    const all = Object.entries(JSON.parse(localStorage.getItem(ANSWERS)) ?? {});
+    return Object.fromEntries(all.filter(([, a]) => Date.now() - a.at < 24 * 3600000));
+  } catch { return {}; }
+}
+function remember(id, answer) {
+  const { [id]: _, ...rest } = answers();
+  const all = answer ? { ...rest, [id]: { id: answer, at: Date.now() } } : rest;
+  try { localStorage.setItem(ANSWERS, JSON.stringify(all)); } catch { /* private window */ }
+}
+export function forget() { try { localStorage.removeItem(ANSWERS); } catch { /* private window */ } }
 export async function rate(id, color) {
-  await send({ action: 'rate', google_place_id: id, color });
+  await send({ action: 'rate', google_place_id: id, color, answer_id: answers()[id]?.id });
+  remember(id, null);
   token = null; // a new search is a new Google session
 }
 export const sendVibes = (id, vibes) => send({ action: 'vibes', google_place_id: id, vibes });
-export const sendReasons = (id, color, reasons) => send({ action: 'reasons', google_place_id: id, reasons });
+export async function sendReasons(id, color, reasons) {
+  remember(id, (await send({ action: 'reasons', google_place_id: id, reasons })).answer_id);
+}
+export const myRating = async (id) => (await send({ action: 'mine', google_place_id: id })).color;
+export async function cancel(id) {
+  await send({ action: 'cancel', google_place_id: id, answer_id: answers()[id]?.id });
+  remember(id, null);
+}
 export const help = async () => (await fetch('data/help.json')).json();
