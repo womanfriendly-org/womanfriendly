@@ -70,6 +70,8 @@ export async function sendReasons() { /* anonymous: nothing about her is kept */
 export const myRating = async (id) => mine(id)?.color ?? null;
 export async function cancel(id) { ratings.splice(ratings.indexOf(mine(id)), 1); }
 export function forget() { /* nothing is remembered */ }
+export async function join() { /* nothing is sent */ }
+export const invitation = () => 'הזמנה לדוגמה: https://womanfriendly.org';
 export async function deleteAccount() { reset(); }
 export const help = async () => (await fetch('data/help.json')).json();
 export async function fill() { /* the sample places already have names */ }

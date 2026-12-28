@@ -1,7 +1,8 @@
 import { about } from './about.js';
 import { around, distance, holding, inside, middle } from './area.js';
-import { restore, returning, signIn, signOut } from './auth.js';
+import { enterCode, phone, profile, restore, returning, sendCode, signIn, signOut } from './auth.js';
 import { googleIcon, icon } from './icons.js';
+import { israeliMobile } from './phone.js';
 import { EMPTY } from './pin.js';
 import { LIVE } from './settings.js';
 
@@ -25,6 +26,16 @@ let picked = null; // the place whose card is open on the map
 let area = null, me = null, justRated = null; // area: the part of the map she sees. me: known only after she asks for it
 
 /* ---------- welcome and join ---------- */
+const INVITE = 'wf-invite';
+/** The code from a friend's link. Kept on the device, because Google's page comes in between. */
+const invite = {
+  get code() { try { return localStorage.getItem(INVITE); } catch { return null; } },
+  keep(code) { try { code ? localStorage.setItem(INVITE, code) : localStorage.removeItem(INVITE); } catch { /* private window */ } },
+};
+{
+  const code = new URLSearchParams(location.search).get('i');
+  if (code) { invite.keep(code); history.replaceState(null, '', location.pathname + location.hash); }
+}
 const pages = ['welcome', 'join', 'app'];
 function go(page) {
   for (const id of pages) $(`#${id}`).hidden = id !== page;
@@ -37,14 +48,84 @@ function go(page) {
 }
 $('[data-join=google]').innerHTML = `הצטרפי עם Google${googleIcon}`;
 $('[data-join=phone]').innerHTML = `הצטרפי עם טלפון${icon('phone')}`;
-for (const button of document.querySelectorAll('[data-join]')) button.onclick = LIVE ? notOpen : joinForm;
+for (const button of document.querySelectorAll('[data-join]')) {
+  button.onclick = () => {
+    if (!LIVE) return joinForm();
+    if (!invite.code) return notOpen();
+    if (button.dataset.join === 'google') signIn().catch(signInFailed);
+    else phonePage({ join: true });
+  };
+}
 $('#welcome-about').onclick = () => aboutPage();
-$('#login').onclick = LIVE ? () => signIn().catch(signInFailed) : () => go('app');
+$('#login').onclick = LIVE ? loginPage : () => go('app');
 
 function notOpen() {
-  open(`<div class="center"><h2 id="sheet-title">עוד רגע נפתחות</h2><p class="sub">ההצטרפות ל-Woman Friendly עוד לא נפתחה. אנחנו בונות את הקהילה בהדרגה.</p></div>
+  open(`<div class="center"><h2 id="sheet-title">עוד רגע נפתחות</h2><p class="sub">כרגע מצטרפות רק דרך קישור הזמנה אישי. אנחנו בונות את הקהילה בהדרגה.</p></div>
     <button class="primary" type="button" id="home">סגירה</button>`, { full: false });
   $('#home').onclick = () => sheet.close();
+}
+
+function loginPage() {
+  open(`<h2 id="sheet-title">כניסה</h2>
+    <button class="primary" type="button" id="with-google">כניסה עם Google${googleIcon}</button>
+    <button class="secondary" type="button" id="with-phone">כניסה עם טלפון${icon('phone')}</button>`, { full: false });
+  $('#with-google').onclick = () => signIn().catch(signInFailed);
+  $('#with-phone').onclick = () => phonePage({ back: loginPage });
+}
+
+/** link: she is already in, and adds a phone to her account. */
+function phonePage({ link = false, join = false, back, typed = '' }) {
+  open(`<form class="code" novalidate><div><h2 id="sheet-title">${join ? 'אימות טלפון' : link ? 'חיבור טלפון לחשבון' : 'כניסה עם טלפון'}</h2>
+      <p class="sub">${join ? 'כך כל חשבון שייך לאדם אחד.' : link ? 'אחרי החיבור אפשר להיכנס גם עם הטלפון.' : ''} נשלח לך קוד ב-SMS.</p></div>
+    <div class="field"><label for="phone">מספר טלפון</label><div class="box"><input id="phone" type="tel" dir="ltr" autocomplete="tel" placeholder="050-1234567" value="${safe(typed)}">${icon('phone')}</div>
+      <p class="error" role="alert" id="problem" hidden></p></div>
+    <button class="primary" type="submit">שליחת קוד</button></form>`, { full: false, back });
+  const input = $('#phone');
+  input.focus();
+  submit(async () => {
+    const number = israeliMobile(input.value);
+    if (!number) return 'צריך מספר נייד ישראלי, למשל 050-1234567';
+    try { await sendCode(number, { link, invite: join ? invite.code : undefined }); } catch (error) {
+      if (error.status === 429) return 'כבר נשלח קוד. אפשר לבקש קוד חדש בעוד דקה.';
+      if (link && error.status === 422) return 'המספר הזה כבר מחובר לחשבון אחר.';
+      if (link || join || !error.refused) return 'הקוד לא נשלח. אפשר לנסות שוב.';
+      // A number that is not a member's gets the same next page, so that nobody can find out who is a member.
+    }
+    codePage({ link, join, number, again: () => phonePage({ link, join, back, typed: input.value }) });
+  });
+}
+function codePage({ link, join, number, again }) {
+  open(`<form class="code" novalidate><div><h2 id="sheet-title">מה הקוד?</h2>
+      <p class="sub">${link || join ? 'שלחנו קוד ב-SMS למספר' : 'אם המספר מחובר לחשבון, קוד ב-SMS בדרך אל'} <bdi dir="ltr">0${number.slice(4, 6)}-${number.slice(6)}</bdi></p></div>
+    <div class="field"><label for="code">קוד בן 6 ספרות</label><div class="box"><input id="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6">${icon('lock')}</div>
+      <p class="error" role="alert" id="problem" hidden></p></div>
+    <button class="primary" type="submit">${join ? 'המשך' : link ? 'חיבור הטלפון' : 'כניסה'}</button></form>`, { full: false, back: again });
+  const input = $('#code');
+  input.focus();
+  submit(async () => {
+    if (!/^\d{6}$/.test(input.value.trim())) return 'צריך להקליד את 6 הספרות';
+    try { await enterCode(number, input.value.trim(), { link }); } catch (error) {
+      return error.refused ? 'הקוד לא נכון, או שהזמן שלו עבר.' : 'משהו השתבש אצלנו. אפשר לנסות שוב.';
+    }
+    if (!link) return location.reload(); // opens as any visit: a member sees the map, a new woman the form
+    if (join) { sheet.close(); return joinForm(); }
+    open(`<div class="center"><h2 id="sheet-title">הטלפון מחובר</h2><p class="sub">מעכשיו אפשר להיכנס גם איתו.</p></div>
+      <button class="primary" type="button" id="home">סגירה</button>`, { full: false });
+    $('#home').onclick = () => sheet.close();
+  });
+}
+/** Runs the form in the sheet. The text that comes back, if any, is what went wrong. */
+function submit(run) {
+  const form = $('form', sheet), button = $('[type=submit]', form);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    button.disabled = true;
+    const problem = await run();
+    if (!form.isConnected || typeof problem !== 'string') return;
+    button.disabled = false;
+    $('#problem', form).textContent = problem;
+    $('#problem', form).hidden = false;
+  };
 }
 
 function signInFailed() {
@@ -54,27 +135,29 @@ function signInFailed() {
 }
 
 function joinForm() {
+  const known = profile();
   const field = (id, label, note, look, attributes) => `<div class="field"><label for="${id}">${label}${note ? ` <small>(${note})</small>` : ''}</label>
     <div class="box"><input id="${id}" name="${id}" ${attributes}>${icon(look)}</div></div>`;
   $('#join').innerHTML = `<form novalidate>
     <div class="join-top"><img class="logo" src="images/logo.png" alt=""><h1 id="join-title">הצטרפות לקהילה</h1></div>
-    ${field('name', 'שם', '', 'person', 'type="text" autocomplete="name" required placeholder="השם שלך"')}
+    ${field('name', 'שם', '', 'person', `type="text" autocomplete="name" maxlength="80" required placeholder="השם שלך" value="${safe(known.name)}"`)}
     <fieldset class="field"><legend>מגדר</legend><div class="options">
       ${[['female', 'אישה'], ['male', 'גבר'], ['other', 'אחר']].map(([id, name]) => `<label><input type="radio" name="gender" value="${id}" required><span>${name}</span></label>`).join('')}</div></fieldset>
-    ${field('email', 'מייל', '', 'mail', 'type="email" dir="ltr" autocomplete="email" required placeholder="name@example.com"')}
-    ${field('social', 'קישור לרשת חברתית', 'לא חובה', 'link', 'type="url" dir="ltr" inputmode="url" placeholder="instagram.com/..."')}
+    ${field('email', 'מייל', '', 'mail', `type="email" dir="ltr" autocomplete="email" maxlength="254" required placeholder="name@example.com" value="${safe(known.email)}"`)}
+    ${field('social', 'קישור לרשת חברתית', 'לא חובה', 'link', 'type="text" dir="ltr" inputmode="url" maxlength="300" placeholder="instagram.com/..."')}
     <div>
-      <div class="field"><label class="check" style="font-weight:400;margin:0"><input type="checkbox" name="terms" required>קראתי ואני מסכימ/ה לתקנון</label></div>
+      <div class="field"><label class="check" style="font-weight:400;margin:0"><input type="checkbox" name="terms" required><span>קראתי ואני מסכימ/ה <a href="terms.html" target="_blank">לתקנון</a></span></label></div>
       <label class="check"><input type="checkbox" name="updates">אשמח לקבל עדכונים במייל</label>
     </div>
+    <p class="error" role="alert" id="join-problem" hidden></p>
     <div><button class="primary" type="submit">הצטרפות</button><button class="quiet" type="button" id="join-back">חזרה</button></div>
   </form>`;
   go('join');
-  $('#join-back').onclick = () => go('welcome');
+  $('#join-back').onclick = async () => { if (LIVE) await signOut(); go('welcome'); };
   const form = $('#join form');
-  form.onsubmit = (e) => {
+  form.onsubmit = async (e) => {
     e.preventDefault();
-    form.querySelectorAll('.error').forEach((p) => p.remove());
+    form.querySelectorAll('.field .error').forEach((p) => p.remove());
     const problems = { name: 'צריך למלא שם', gender: 'צריך לבחור אפשרות אחת', email: 'צריך למלא מייל תקין', terms: 'כדי להצטרף צריך לאשר את התקנון' };
     let first;
     for (const [name, message] of Object.entries(problems)) {
@@ -84,8 +167,25 @@ function joinForm() {
       one.closest('.field').insertAdjacentHTML('beforeend', `<p class="error" role="alert">${message}</p>`);
       first ??= one;
     }
-    if (first) first.focus();
-    else { canRate = form.elements.gender.value !== 'male'; $('#rate-button').hidden = !canRate; go('app'); }
+    if (first) return first.focus();
+    const { name, gender, email, social, updates } = form.elements;
+    const button = $('[type=submit]', form);
+    button.disabled = true;
+    try {
+      await data.join({ invite: invite.code, name: name.value, gender: gender.value, email: email.value, social: social.value, updates: updates.checked, terms: true });
+    } catch (error) {
+      button.disabled = false;
+      $('#join-problem').textContent = {
+        full: 'הניסיון התמלא. נשמח לצרף אותך בהמשך.', invite: 'קישור ההזמנה לא תקין. אפשר לבקש קישור חדש מהחברה שהזמינה.',
+        email: problems.email, name: problems.name,
+      }[error.message] ?? 'ההצטרפות לא הצליחה. אפשר לנסות שוב.';
+      $('#join-problem').hidden = false;
+      return;
+    }
+    if (LIVE) { invite.keep(null); location.reload(); return; }
+    canRate = gender.value !== 'male';
+    $('#rate-button').hidden = !canRate;
+    go('app');
   };
 }
 
@@ -262,16 +362,19 @@ sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); 
 sheet.addEventListener('close', refresh);
 
 $('#menu').onclick = () => {
-  const soon = ['איך מגדירים SOS בטלפון', 'תקנון ופרטיות'];
+  const soon = ['איך מגדירים SOS בטלפון'];
   open(`<h2 id="sheet-title">תפריט</h2><div class="menu">
     <button type="button" id="menu-about">קראי עלינו</button>
-    <button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>
+    ${canInvite() ? `<button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>` : ''}
+    ${member && !phone() ? `<button type="button" id="menu-phone">חיבור טלפון לחשבון${icon('phone')}</button>` : ''}
     ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}
     ${soon.map((name) => `<button type="button" disabled>${name}<small>עוד לא מוכן</small></button>`).join('')}
+    <a href="terms.html" target="_blank">תקנון ופרטיות</a>
     ${member || !LIVE ? '<button type="button" id="menu-delete">מחיקת חשבון</button>' : ''}</div>`, { full: false });
   $('#menu-about').onclick = () => aboutPage();
+  if ($('#menu-phone')) $('#menu-phone').onclick = () => phonePage({ link: true });
   if ($('#menu-delete')) $('#menu-delete').onclick = deletePage;
-  $('#menu-invite').onclick = invite;
+  if (canInvite()) $('#menu-invite').onclick = share;
   if (member) $('#menu-out').onclick = async () => { member = null; data.forget(); await signOut(); sheet.close(); go('welcome'); };
   else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
 };
@@ -302,8 +405,9 @@ function aboutPage({ how = false } = {}) {
   $('#home').onclick = () => sheet.close();
   if (how) { $('#how').scrollIntoView(); $('#how').focus({ preventScroll: true }); }
 }
-async function invite(e) {
-  const text = 'הוזמנת להצטרף לקהילת Woman Friendly: נשים שמדרגות יחד מקומות בילוי ומשפיעות על תרבות הבילוי.\nhttps://womanfriendly.org';
+const canInvite = () => !LIVE || Boolean(member?.is_admin); // for now only the admin invites
+async function share(e) {
+  const text = data.invitation(member);
   const button = e.currentTarget;
   try {
     await navigator.share({ text });
@@ -311,10 +415,11 @@ async function invite(e) {
     if (error.name === 'AbortError') return; // she closed the share window
     try {
       await navigator.clipboard.writeText(text);
-      button.textContent = 'הקישור הועתק';
+      button.textContent = 'ההזמנה הועתקה';
     } catch { // this browser can neither share nor copy, so the address itself is shown
       if (button.nextElementSibling?.id === 'invite-link') return;
-      button.insertAdjacentHTML('afterend', '<p class="sub center" id="invite-link" role="status">אפשר לשלוח לחברה את הכתובת: <b dir="ltr">womanfriendly.org</b></p>');
+      button.insertAdjacentHTML('afterend', '<p class="sub center" id="invite-link" role="status">אפשר לסמן ולהעתיק:<br><b></b></p>');
+      $('#invite-link b').textContent = text;
     }
   }
 }
@@ -453,13 +558,13 @@ function thanksGreen(p) {
   open(`
     <div class="thanks">${icon('green')}</div>
     <div class="center"><h2 id="sheet-title">תודה ששיתפת!</h2><p>הדירוג שלך עוזר לנשים אחרות לבחור לאן לצאת.</p></div>
-    <div class="end"><button class="primary" type="button" id="invite">הזמיני חברה${icon('share')}</button>
+    <div class="end">${canInvite() ? `<button class="primary" type="button" id="invite">הזמיני חברה${icon('share')}</button>` : ''}
     <div class="vibes" role="group" aria-label="${VIBE_QUESTION}"><p class="sub" id="vibes-title" role="status">${VIBE_QUESTION}</p>
       ${Object.entries(VIBES).map(([id, name]) => `<button type="button" data-vibe="${id}" aria-pressed="false">${name}</button>`).join('')}</div>
     <div class="links"><button class="quiet" type="button" id="home">חזרה למפה</button><button class="quiet" type="button" id="cancel">ביטול הדירוג</button></div></div>`);
   $('#home').onclick = () => { justRated = p.id; sheet.close(); };
   $('#cancel').onclick = (e) => cancelRating(e.currentTarget, p);
-  $('#invite').onclick = invite;
+  if (canInvite()) $('#invite').onclick = share;
   vibePicker(p);
 }
 
@@ -503,7 +608,7 @@ async function thanksHelp(p, color) {
 
 /* ---------- start ---------- */
 if (LIVE) {
-  let failed = false, stranger = false;
+  let failed = false, stranger = false, joining = false;
   try {
     const arriving = returning();
     await restore();
@@ -512,6 +617,8 @@ if (LIVE) {
       member = row;
       canRate = row.gender !== 'male';
       $('#rate-button').hidden = !canRate;
+    } else if (invite.code && (arriving || phone())) {
+      joining = true; // signed in, and not a member yet
     } else {
       stranger = arriving;
       await signOut();
@@ -520,6 +627,7 @@ if (LIVE) {
   places = await data.greenPlaces().catch(() => []);
   go(member || location.hash === '#map' ? 'app' : 'welcome'); // #map: a look at the real map before joining opens
   if (failed) signInFailed();
+  else if (joining) { if (phone()) joinForm(); else phonePage({ link: true, join: true }); }
   else if (stranger) notOpen();
 } else {
   places = await data.greenPlaces();
