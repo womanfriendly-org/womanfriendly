@@ -52,6 +52,13 @@ export async function search(text) {
   const query = text.trim();
   return query ? places.filter((p) => `${p.name} ${p.address}`.includes(query)).slice(0, 5) : [];
 }
+const AREAS = [['הצפון הישן', 32.087, 34.7755], ['לב העיר', 32.0725, 34.7745], ['נווה צדק', 32.0615, 34.7665], ['רוטשילד', 32.064, 34.774]];
+export async function searchAreas(text) {
+  const query = text.trim();
+  return AREAS.filter(([name]) => query && name.includes(query)).map(([name, lat, lng]) => ({
+    name, address: 'תל אביב', bounds: async () => ({ north: lat + 0.004, south: lat - 0.004, east: lng + 0.004, west: lng - 0.004 }),
+  }));
+}
 export async function rate(id, color) {
   const last = mine(id);
   if (last && Date.now() - Date.parse(last.created_at) < config.correction_hours * 3600000) {
@@ -60,5 +67,8 @@ export async function rate(id, color) {
 }
 export async function sendVibes(id, vibes) { mine(id).vibes = vibes; }
 export async function sendReasons() { /* anonymous: nothing about her is kept */ }
+export const myRating = async (id) => mine(id)?.color ?? null;
+export async function cancel(id) { ratings.splice(ratings.indexOf(mine(id)), 1); }
+export function forget() { /* nothing is remembered */ }
 export const help = async () => (await fetch('data/help.json')).json();
 export async function fill() { /* the sample places already have names */ }

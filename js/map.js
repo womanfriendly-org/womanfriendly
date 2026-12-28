@@ -34,12 +34,21 @@ function drawing() {
   </svg>`;
 }
 
-export function createMap(element, onPick) {
+export function createMap(element, onPick, { onMove = () => {}, onDrag = () => {} } = {}) {
   element.innerHTML = `<div class="map-scroll" tabindex="-1"><div class="map-world">${drawing()}<div class="pins"></div></div></div>
     <p class="map-note">מפה ומקומות לדוגמה</p>`;
   const scroll = element.querySelector('.map-scroll');
   const pins = element.querySelector('.pins');
   let known = null;
+
+  const lat = (top) => BOX.north - (top / scroll.scrollHeight) * (BOX.north - BOX.south);
+  const lng = (left) => BOX.west + (left / scroll.scrollWidth) * (BOX.east - BOX.west);
+  let settle;
+  const moved = () => { clearTimeout(settle); settle = setTimeout(() => element.offsetWidth && onMove({
+    north: lat(scroll.scrollTop), south: lat(scroll.scrollTop + scroll.clientHeight),
+    west: lng(scroll.scrollLeft), east: lng(scroll.scrollLeft + scroll.clientWidth),
+  }), 150); };
+  scroll.addEventListener('scroll', moved);
 
   const goTo = (place, smooth) => scroll.scrollTo({
     left: (x(place.lng) / W) * scroll.scrollWidth - scroll.clientWidth / 2,
@@ -51,13 +60,17 @@ export function createMap(element, onPick) {
   let from = null;
   scroll.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && !e.target.closest('.pin'))
-      from = { x: e.clientX + scroll.scrollLeft, y: e.clientY + scroll.scrollTop };
+      { from = { x: e.clientX + scroll.scrollLeft, y: e.clientY + scroll.scrollTop }; onDrag(); }
   });
   addEventListener('pointermove', (e) => from && scroll.scrollTo(from.x - e.clientX, from.y - e.clientY));
   addEventListener('pointerup', () => { from = null; });
 
   return {
-    goTo,
+    fit: (a) => { goTo({ lat: (a.north + a.south) / 2, lng: (a.east + a.west) / 2 }); moved(); },
+    me(point) {
+      element.querySelector('.me')?.remove();
+      pins.insertAdjacentHTML('afterend', `<span class="me" style="left:${(x(point.lng) / W) * 100}%;top:${(y(point.lat) / H) * 100}%"></span>`);
+    },
     show(places, total) {
       pins.innerHTML = '';
       element.querySelector('.empty')?.remove();
@@ -73,7 +86,7 @@ export function createMap(element, onPick) {
         pins.append(pin);
       }
       known = new Set(total.map((p) => p.id));
-      if (!places.length) element.insertAdjacentHTML('beforeend',
+      if (!total.length) element.insertAdjacentHTML('beforeend',
         `<p class="empty">${EMPTY}</p>`);
     },
   };

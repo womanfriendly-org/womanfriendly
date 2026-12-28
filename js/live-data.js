@@ -54,20 +54,41 @@ export async function fill(places) {
 }
 
 let token;
-export async function search(text) {
+/** near: where she is looking, so that the closest places come first. */
+export async function search(text, near) {
   const input = text.trim();
   if (input.length < 2) return [];
   const { AutocompleteSuggestion, AutocompleteSessionToken } = await (await google()).importLibrary('places');
   token ??= new AutocompleteSessionToken();
   const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
     input, sessionToken: token, language: 'he', region: 'il', includedRegionCodes: ['il'],
-    locationBias: { center: { lat: 32.0745, lng: 34.7755 }, radius: 20000 },
+    locationBias: { center: near, radius: 20000 },
   });
   return suggestions
     .map(({ placePrediction: p }) => p && ({
       id: p.placeId, name: p.mainText?.text ?? p.text.text, address: p.secondaryText?.text ?? '', type: kind(p.types),
     }))
     .filter((p) => p?.type);
+}
+
+let areaToken;
+export async function searchAreas(text) {
+  const input = text.trim();
+  if (input.length < 2) return [];
+  const { AutocompleteSuggestion, AutocompleteSessionToken } = await (await google()).importLibrary('places');
+  areaToken ??= new AutocompleteSessionToken();
+  const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+    input, sessionToken: areaToken, language: 'he', region: 'il', includedRegionCodes: ['il'], includedPrimaryTypes: ['(regions)'],
+  });
+  return suggestions.filter((s) => s.placePrediction).map(({ placePrediction: p }) => ({
+    name: p.mainText?.text ?? p.text.text, address: (p.secondaryText?.text ?? '').replace(/,? ?ישראל$/, ''),
+    async bounds() {
+      const place = p.toPlace();
+      await place.fetchFields({ fields: ['viewport'] });
+      areaToken = null;
+      return place.viewport.toJSON();
+    },
+  }));
 }
 
 async function send(body) {

@@ -8,6 +8,7 @@ const paths = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   back: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  here: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.500"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500"/>',
   pin: '<path d="M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
   check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.700 13.500 6.600 4M15.300 6.500l-6.600 4"/>',

@@ -1,3 +1,4 @@
+import { around, distance, holding, inside, middle } from './area.js';
 import { restore, signIn, signOut } from './auth.js';
 import { googleIcon, icon } from './icons.js';
 import { EMPTY } from './pin.js';
@@ -19,6 +20,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const main = $('#main'), sheet = $('#sheet');
 let places = [], filter = 'all', canRate = true, member = null;
+let area = null, me = null, justRated = null; // area: the part of the map she sees. me: known only after she asks for it
 
 /* ---------- welcome and join ---------- */
 const pages = ['welcome', 'join', 'app'];
@@ -26,7 +28,10 @@ function go(page) {
   for (const id of pages) $(`#${id}`).hidden = id !== page;
   document.body.dataset.page = page;
   scrollTo(0, 0);
-  if (page === 'app') { showHome(); map.goTo({ lat: 32.0745, lng: 34.7755 }); }
+  if (page !== 'app') return;
+  setArea(around({ lat: 32.0745, lng: 34.7755 }, 2.5));
+  // She has allowed it before, so the map opens where she is. Otherwise the phone would ask her out of the blue.
+  if (LIVE) navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') locate(); }, () => {});
 }
 $('[data-join=google]').innerHTML = `הצטרפי עם Google${googleIcon}`;
 $('[data-join=phone]').innerHTML = `הצטרפי עם טלפון${icon('phone')}`;
@@ -86,27 +91,103 @@ $('#menu').innerHTML = icon('menu');
 $('#rate-button').innerHTML = `${icon('plus')}דרגי מקום`;
 $('[data-tab=map]').innerHTML = `${icon('map')}מפה`;
 $('[data-tab=list]').innerHTML = `${icon('list')}רשימה`;
-const map = createMap($('#map'), placePage);
+const map = createMap($('#map'), placePage, {
+  onMove: (bounds) => { area = bounds; showHome(); },
+  onDrag: () => { $('#area-input').value = ''; },
+});
+$('#map').insertAdjacentHTML('beforeend', '<button class="elsewhere" type="button" data-everywhere hidden>אין כאן עדיין מקומות. להראות את כולם</button>');
 
+/* ---------- where: her location, or an area by name ---------- */
+$('#area').innerHTML = `<label class="box">${icon('search')}<input id="area-input" type="search" autocomplete="off" placeholder="עיר, שכונה או אזור" aria-label="חיפוש עיר, שכונה או אזור"></label>
+  <button class="here" type="button" id="here" aria-label="המיקום שלי">${icon('here')}</button>
+  <div class="area-results" id="area-results" aria-live="polite" hidden></div>`;
+function setArea(bounds) {
+  area = bounds;
+  map.fit(bounds);
+  showHome();
+}
+function areaResults(html) {
+  $('#area-results').innerHTML = html;
+  $('#area-results').hidden = !html;
+}
+function locate() {
+  const button = $('#here');
+  button.disabled = true;
+  const done = (message) => { button.disabled = false; areaResults(message ? `<p>${message}</p>` : ''); };
+  const failed = () => done('לא קיבלנו את המיקום שלך. אפשר לאשר אותו בהגדרות הטלפון, או לחפש עיר או שכונה.');
+  if (!navigator.geolocation) return failed();
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    me = { lat: coords.latitude, lng: coords.longitude };
+    $('#area-input').value = '';
+    map.me(me);
+    setArea(around(me, 1.2));
+    done();
+  }, failed, { timeout: 10000, maximumAge: 60000 });
+}
+$('#here').onclick = locate;
+{
+  const input = $('#area-input');
+  let wait, found = [];
+  const find = async () => {
+    const asked = input.value;
+    const areas = await data.searchAreas(asked).catch(() => null);
+    if (asked !== input.value) return;
+    found = areas ?? [];
+    if (!asked.trim()) return areaResults('');
+    areaResults(found.length
+      ? found.map((a, i) => `<button type="button" data-area="${i}"><b>${safe(a.name)}</b><small>${safe(a.address)}</small></button>`).join('')
+      : `<p>${areas ? 'לא מצאנו אזור כזה.' : 'החיפוש לא זמין כרגע.'}</p>`);
+  };
+  const choose = async (choice) => {
+    input.value = choice.name;
+    input.blur();
+    areaResults('');
+    try { setArea(await choice.bounds()); } catch { areaResults('<p>החיפוש לא זמין כרגע.</p>'); }
+  };
+  input.oninput = () => { clearTimeout(wait); wait = setTimeout(find, LIVE ? 250 : 0); };
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' && found[0]) choose(found[0]);
+    if (e.key === 'Escape') areaResults('');
+  };
+  $('#area-results').onclick = (e) => {
+    const button = e.target.closest('[data-area]');
+    if (button) choose(found[button.dataset.area]);
+  };
+  document.addEventListener('click', (e) => { if (!e.target.closest('#area')) areaResults(''); });
+}
+main.addEventListener('click', (e) => { if (e.target.closest('[data-everywhere]')) setArea(holding(places.filter((p) => p.lat != null))); });
+
+let turn = 0;
 async function showHome() {
+  const mine = ++turn; // the map moves faster than names arrive, and only the last call may draw
   $('#filters').innerHTML = [['all', 'הכול'], ...Object.entries(TYPES)]
     .map(([id, name]) => `<button type="button" data-type="${id}" aria-pressed="${filter === id}">${name}${id === 'all' ? '' : icon(id)}</button>`)
     .join('');
   const listShown = main.dataset.view === 'list' || matchMedia('(min-width: 860px)').matches;
-  if (filter !== 'all' || listShown) await data.fill(places).catch(() => {});
-  const shown = places.filter((p) => filter === 'all' || p.type === filter);
-  map.show(shown, places);
-  $('#list-title').textContent = shown.length === 1 ? 'מקום אחד מומלץ' : `${shown.length} מקומות מומלצים`;
+  const near = places.filter((p) => inside(p, area));
+  if (filter !== 'all' || listShown) await data.fill(near).catch(() => {}); // names cost money, so only for what she sees
+  if (mine !== turn) return;
+  const fits = (p) => filter === 'all' || p.type === filter;
+  map.show(places.filter(fits), places);
+  const from = me && inside(me, area) ? me : area && middle(area);
+  const shown = near.filter(fits);
+  if (from) shown.sort((a, b) => distance(a, from) - distance(b, from));
+  const elsewhere = !shown.length && places.some((p) => p.lat != null);
+  $('.elsewhere').hidden = !elsewhere;
+  $('#list-title').textContent = shown.length === 1 ? 'מקום אחד מומלץ באזור הזה' : `${shown.length} מקומות מומלצים באזור הזה`;
   $('#places').innerHTML = shown.length
     ? shown.map((p) => `<li><button class="row" type="button" data-id="${p.id}">${row(p, icon('green', 'shield'))}</button></li>`).join('')
-    : `<li class="empty">${EMPTY}</li>`;
+    : `<li class="empty">${elsewhere ? 'אין כאן עדיין מקומות מומלצים. אפשר לחפש אזור אחר.<button class="quiet" type="button" data-everywhere>להראות את כל המקומות</button>' : EMPTY}</li>`;
 }
 const row = (p, end = '') =>
   `<span class="badge">${icon(p.type)}</span><span><b>${safe(p.name)}</b><small>${TYPES[p.type]} · ${safe(p.address)}</small></span>${end}`;
 
 async function refresh() {
   places = await data.greenPlaces();
-  showHome();
+  const rated = justRated && places.find((p) => p.id === justRated && p.lat != null);
+  justRated = null;
+  if (rated) setArea(around(rated, 0.8)); // she sees the place she has just added
+  else showHome();
 }
 $('#filters').onclick = (e) => {
   const button = e.target.closest('button');
@@ -194,7 +275,7 @@ function choosePlace(text = '') {
   const input = $('#query');
   const find = async () => {
     const asked = input.value;
-    const found = await data.search(asked).catch(() => null);
+    const found = await data.search(asked, me ?? middle(area)).catch(() => null);
     const box = $('#results');
     if (!box || asked !== input.value) return;
     if (!found) { box.innerHTML = '<p class="sub">החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע.</p>'; return; }
@@ -297,7 +378,7 @@ function thanksGreen(p) {
     <div class="vibes" role="group" aria-labelledby="vibes-title"><p class="sub" id="vibes-title">איזו אווירה יש שם? (לא חובה)</p>
       ${Object.entries(VIBES).map(([id, name]) => `<button type="button" data-vibe="${id}" aria-pressed="false">${name}</button>`).join('')}</div>
     <div class="links"><button class="quiet" type="button" id="home">חזרה למפה</button><button class="quiet" type="button" id="cancel">ביטול הדירוג</button></div></div>`);
-  $('#home').onclick = () => { sheet.close(); map.goTo(p, true); };
+  $('#home').onclick = () => { justRated = p.id; sheet.close(); };
   $('#cancel').onclick = (e) => cancelRating(e.currentTarget, p);
   $('#invite').onclick = invite;
   vibePicker(p);

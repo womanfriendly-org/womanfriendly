@@ -19,9 +19,10 @@ const STYLE = [
   hide('poi', 'labels.icon'), hide('transit', 'labels.icon'), hide('road', 'labels.icon'),
 ];
 
-export function createMap(element, onPick) {
+export function createMap(element, onPick, { onMove = () => {}, onDrag = () => {} } = {}) {
   element.innerHTML = '<div class="google-map"></div>';
-  let map, Pin, pins = [], pending, known = null, centre;
+  let map, Spot, pins = [], pending, known = null, waiting = null, me = null, dot = null, drawn = '', current;
+  const shown = () => element.offsetWidth > 0;
 
   function problem() {
     element.querySelector('.problem')?.remove();
@@ -35,39 +36,58 @@ export function createMap(element, onPick) {
     try {
       const maps = await google();
       const { Map: GoogleMap, OverlayView } = await maps.importLibrary('maps');
-      Pin = class extends OverlayView {
-        constructor(place, isNew) { super(); this.place = place; this.isNew = isNew; }
-        onAdd() {
-          const pin = document.createElement('button');
-          pin.type = 'button';
-          pin.className = this.isNew ? 'pin new' : 'pin';
-          pin.setAttribute('aria-label', this.place.name ?? 'מקום מומלץ');
-          pin.innerHTML = pinSvg;
-          OverlayView.preventMapHitsFrom(pin);
-          pin.onclick = () => onPick(this.place);
-          this.pin = pin;
-          this.getPanes().overlayMouseTarget.append(pin);
-        }
+      Spot = class extends OverlayView { // an element of ours that stays on its point
+        constructor(node, { lat, lng }) { super(); this.node = node; this.at = new maps.LatLng(lat, lng); }
+        onAdd() { OverlayView.preventMapHitsFrom(this.node); this.getPanes().overlayMouseTarget.append(this.node); }
         draw() {
-          const point = this.getProjection().fromLatLngToDivPixel(new maps.LatLng(this.place.lat, this.place.lng));
-          this.pin.style.left = `${point.x}px`;
-          this.pin.style.top = `${point.y}px`;
+          const point = this.getProjection().fromLatLngToDivPixel(this.at);
+          this.node.style.left = `${point.x}px`;
+          this.node.style.top = `${point.y}px`;
         }
-        onRemove() { this.pin.remove(); }
+        onRemove() { this.node.remove(); }
       };
       map = new GoogleMap(element.querySelector('.google-map'), {
-        center: centre ?? { lat: 32.0745, lng: 34.7755 }, zoom: 14, minZoom: 7,
+        center: { lat: 32.0745, lng: 34.7755 }, zoom: 14, minZoom: 7,
         styles: STYLE, disableDefaultUI: true, zoomControl: matchMedia('(min-width: 860px)').matches,
         gestureHandling: 'greedy', clickableIcons: false, keyboardShortcuts: true,
       });
+      map.addListener('idle', () => { if (shown() && !waiting && map.getBounds()) onMove(map.getBounds().toJSON()); });
+      map.addListener('dragstart', onDrag);
       if (pending) draw(...pending);
+      if (me) putMe();
+      new ResizeObserver(fitWaiting).observe(element);
     } catch { problem(); }
   }
 
+  // A hidden map has no size, so it is moved only when it is seen again.
+  function fitWaiting() {
+    if (!waiting || !map || !shown()) return;
+    const area = waiting;
+    waiting = null;
+    map.fitBounds(area, 0);
+  }
+  function putMe() {
+    dot?.setMap(null);
+    const node = document.createElement('span');
+    node.className = 'me';
+    dot = new Spot(node, me);
+    dot.setMap(map);
+  }
+
   function draw(places, all) {
+    current = new Map(places.map((p) => [p.id, p]));
+    const now = [...current.keys()].join();
+    if (now === drawn && known) return;
+    drawn = now;
     pins.forEach((pin) => pin.setMap(null));
     pins = places.filter((p) => p.lat != null).map((place) => {
-      const pin = new Pin(place, known && !known.has(place.id));
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.className = known && !known.has(place.id) ? 'pin new' : 'pin';
+      node.setAttribute('aria-label', place.name ?? 'מקום מומלץ');
+      node.innerHTML = pinSvg;
+      node.onclick = () => onPick(current.get(place.id));
+      const pin = new Spot(node, place);
       pin.setMap(map);
       return pin;
     });
@@ -76,14 +96,11 @@ export function createMap(element, onPick) {
 
   start();
   return {
-    goTo(place, smooth) {
-      if (place.lat == null) return;
-      centre = { lat: place.lat, lng: place.lng };
-      if (map) smooth ? map.panTo(centre) : map.setCenter(centre);
-    },
+    fit(area) { waiting = area; fitWaiting(); },
+    me(point) { me = point; if (map) putMe(); },
     show(places, all) {
       element.querySelector('.hint')?.remove();
-      if (!places.length) element.insertAdjacentHTML('beforeend', `<p class="empty hint">${EMPTY}</p>`);
+      if (!all.length) element.insertAdjacentHTML('beforeend', `<p class="empty hint">${EMPTY}</p>`);
       if (map) draw(places, all); else pending = [places, all];
     },
   };
