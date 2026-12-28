@@ -13,7 +13,8 @@ export function handler(run) {
       const { status = 200, ...body } = await run(req);
       return res.status(status).json(body);
     } catch (error) {
-      console.error(error.message);
+      // Only our own short messages are logged. Any other message may hold a key or a rating.
+      console.error(/^(database|google) \d+$/.test(error.message) ? error.message : error.name);
       return res.status(500).json({ error: 'server' });
     }
   };
