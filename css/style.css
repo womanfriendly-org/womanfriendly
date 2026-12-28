@@ -43,6 +43,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .round { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--wine); flex: none; }
 button.round:hover { background: var(--rose-soft); }
 
+/* the logo, for a moment, while the site opens. If something is stuck it leaves by itself */
+.splash { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--bg); transition: opacity .4s; animation: splash-out .4s 6s forwards; }
+.splash.done { opacity: 0; pointer-events: none; }
+.splash .logo { width: min(58vw, 250px); height: auto; animation: splash-in .7s ease-out; }
+@keyframes splash-in { from { opacity: 0; transform: scale(.9); } }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+
 /* welcome */
 .page { min-height: 100dvh; }
 #welcome { display: flex; flex-direction: column; justify-content: space-between; text-align: center; padding: max(1.25rem, env(safe-area-inset-top)) 0 max(1.25rem, env(safe-area-inset-bottom)); }
