@@ -57,7 +57,7 @@ export const about = (colors) => `<article class="about">
   <p>אנחנו מאמינות שלכל אישה יש קול, ושכאשר אנחנו פועלות יחד, הקול שלנו הופך לכוח משמעותי.</p>
   <p>Woman Friendly מזמינה נשים להיות חלק מקהילה שמקדמת שינוי, מעודדת מעורבות ומאמינה בכוח שלנו להשפיע.</p>
   <p class="pull">נשים הן רוב בעל מאפיינים של מיעוט.</p>
-  <h3>הבעיה</h3>${text(PROBLEM)}
+  <h3>מדוע הקמנו את Woman Friendly?</h3>${text(PROBLEM)}
   <h3>הכיוון שלנו</h3>${text(DIRECTION)}
   <h3>מכוח אישי לכוח קולקטיבי</h3>${text(COLLECTIVE)}
   <h3>שינוי חלוקת האחריות</h3>${text(RESPONSIBILITY)}
