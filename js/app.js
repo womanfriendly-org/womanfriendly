@@ -6,21 +6,14 @@ import { israeliMobile } from './phone.js';
 import { EMPTY } from './pin.js';
 import { LIVE } from './settings.js';
 import { createSos } from './sos.js';
+import { COLORS, REASONS, TYPES, VIBES, safe } from './words.js';
 
 const data = await import(LIVE ? './live-data.js' : './demo-data.js');
 const { createMap } = await import(LIVE ? './google-map.js' : './map.js');
 
-const TYPES = { cafe: 'בית קפה', restaurant: 'מסעדה', bar: 'בר' };
-const VIBES = { friends: 'ערב עם חברים/ות', date: 'דייט', quiet: 'שקט', lively: 'תוסס' };
-const COLORS = { green: 'טוב ובטוח', orange: 'הרגשתי אי נוחות', red: 'לא הרגשתי בטוחה' };
-const REASONS = {
-  staff: 'הצוות', security: 'האבטחה', individuals: 'אנשים מסוימים בקהל',
-  crowd: 'האווירה הכללית של הקהל במקום', venue: 'המקום עצמו (למשל תאורה)', no_one_to_ask: 'לא הרגשתי שיש למי לפנות',
-};
 const LEGAL = 'הדירוגים מבוססים על חוויות אישיות של משתמשות, ואינם מהווים התחייבות להתנהלות המקום או ערובה לביטחון ולנוחות בביקור עתידי. Woman Friendly אינה אחראית להתנהלות המקומות המדורגים או לחוויות המתרחשות בהם.';
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const main = $('#main'), sheet = $('#sheet');
 let places = [], filter = 'all', canRate = true, member = null;
 let picked = null; // the place whose card is open on the map
@@ -368,6 +361,7 @@ const sos = createSos(open, () => sheet.close());
 $('#menu').onclick = openMenu;
 function openMenu() {
   open(`<h2 id="sheet-title">תפריט</h2><div class="menu">
+    ${member?.is_admin ? '<a href="admin.html">ניהול</a>' : ''}
     <button type="button" id="menu-about">קראי עלינו</button>
     ${canInvite() ? `<button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>` : ''}
     ${member && !phone() ? `<button type="button" id="menu-phone">חיבור טלפון לחשבון${icon('phone')}</button>` : ''}

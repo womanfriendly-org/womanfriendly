@@ -104,7 +104,7 @@ export const join = (details) => call('join', details);
 export const invitation = (member) =>
   `הוזמנת להצטרף לקהילת Woman Friendly: נשים שמדרגות יחד מקומות בילוי ומשפיעות על תרבות הבילוי.\nhttps://womanfriendly.org/?i=${member.invite_code}`;
 export const deleteAccount = () => call('delete-account', { confirm: true });
-async function call(name, body) {
+export async function call(name, body) {
   const token = await accessToken();
   if (!token) throw new Error('login');
   const res = await fetch(`${API}/api/${name}`, {
