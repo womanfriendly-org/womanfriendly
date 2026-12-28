@@ -5,6 +5,7 @@ import { googleIcon, icon } from './icons.js';
 import { israeliMobile } from './phone.js';
 import { EMPTY } from './pin.js';
 import { LIVE } from './settings.js';
+import { createSos } from './sos.js';
 
 const data = await import(LIVE ? './live-data.js' : './demo-data.js');
 const { createMap } = await import(LIVE ? './google-map.js' : './map.js');
@@ -186,6 +187,7 @@ function joinForm() {
     canRate = gender.value !== 'male';
     $('#rate-button').hidden = !canRate;
     go('app');
+    sos.welcome();
   };
 }
 
@@ -361,23 +363,26 @@ function open(html, { back, full = true } = {}) {
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 sheet.addEventListener('close', refresh);
 
-$('#menu').onclick = () => {
-  const soon = ['איך מגדירים SOS בטלפון'];
+const sos = createSos(open, () => sheet.close());
+
+$('#menu').onclick = openMenu;
+function openMenu() {
   open(`<h2 id="sheet-title">תפריט</h2><div class="menu">
     <button type="button" id="menu-about">קראי עלינו</button>
     ${canInvite() ? `<button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>` : ''}
     ${member && !phone() ? `<button type="button" id="menu-phone">חיבור טלפון לחשבון${icon('phone')}</button>` : ''}
     ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}
-    ${soon.map((name) => `<button type="button" disabled>${name}<small>עוד לא מוכן</small></button>`).join('')}
+    <button type="button" id="menu-sos">איך מגדירים SOS בטלפון</button>
     <a href="terms.html" target="_blank">תקנון ופרטיות</a>
     ${member || !LIVE ? '<button type="button" id="menu-delete">מחיקת חשבון</button>' : ''}</div>`, { full: false });
   $('#menu-about').onclick = () => aboutPage();
+  $('#menu-sos').onclick = () => sos.phones(openMenu);
   if ($('#menu-phone')) $('#menu-phone').onclick = () => phonePage({ link: true });
   if ($('#menu-delete')) $('#menu-delete').onclick = deletePage;
   if (canInvite()) $('#menu-invite').onclick = share;
   if (member) $('#menu-out').onclick = async () => { member = null; data.forget(); await signOut(); sheet.close(); go('welcome'); };
   else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
-};
+}
 function deletePage() {
   open(`<h2 id="sheet-title">למחוק את החשבון?</h2>
     <p>השם, המייל ושאר הפרטים שלך יימחקו, ואי אפשר לשחזר אותם.</p>
@@ -600,9 +605,11 @@ async function thanksHelp(p, color) {
       ? '<h2 id="sheet-title">אפשר לפנות לעזרה</h2><p>אם את צריכה תמיכה, אלה הגורמים שאפשר לפנות אליהם. המספרים מופיעים כאן גם כטקסט.</p>'
       : '<h2 id="sheet-title">תודה ששיתפת</h2><p>מצטערות לשמוע. הדירוג שלך נכנס לרמזור של המקום, ועוזר לנשים אחרות לבחור מקומות שבהם ירגישו בטוחות ונינוחות יותר.</p><p style="margin-top:.75rem">ואם תרצי להתייעץ או לדבר על מה שקרה, אפשר לפנות לכאן:</p>'}</div>
     <div class="help">${contacts.map((c) => `<a href="tel:${c.number}"><span><b>${safe(c.name)}</b><small>${safe(c.note)}</small></span><span class="number" dir="ltr">${c.number}</span></a>`).join('')}</div>
+    <button class="quiet" type="button" id="help-sos">איך מגדירים SOS בטלפון</button>
     <div class="end"><button class="secondary" type="button" id="home">חזרה למפה</button>
     <button class="quiet" type="button" id="cancel">ביטול הדירוג</button></div>`);
   $('#home').onclick = () => sheet.close();
+  $('#help-sos').onclick = () => sos.phones(() => thanksHelp(p, color));
   $('#cancel').onclick = (e) => cancelRating(e.currentTarget, p);
 }
 
@@ -629,6 +636,7 @@ if (LIVE) {
   if (failed) signInFailed();
   else if (joining) { if (phone()) joinForm(); else phonePage({ link: true, join: true }); }
   else if (stranger) notOpen();
+  else if (member) sos.welcome();
 } else {
   places = await data.greenPlaces();
   go('welcome');
