@@ -98,10 +98,12 @@ export async function searchAreas(text) {
   }));
 }
 
-async function send(body) {
+const send = (body) => call('rate', body);
+export const deleteAccount = () => call('delete-account', { confirm: true });
+async function call(name, body) {
   const token = await accessToken();
   if (!token) throw new Error('login');
-  const res = await fetch(`${API}/api/rate`, {
+  const res = await fetch(`${API}/api/${name}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),

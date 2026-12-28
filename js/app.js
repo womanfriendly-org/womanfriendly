@@ -262,17 +262,41 @@ sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); 
 sheet.addEventListener('close', refresh);
 
 $('#menu').onclick = () => {
-  const soon = ['איך מגדירים SOS בטלפון', 'תקנון ופרטיות', 'מחיקת חשבון'];
+  const soon = ['איך מגדירים SOS בטלפון', 'תקנון ופרטיות'];
   open(`<h2 id="sheet-title">תפריט</h2><div class="menu">
     <button type="button" id="menu-about">קראי עלינו</button>
     <button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>
     ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}
-    ${soon.map((name) => `<button type="button" disabled>${name}<small>עוד לא מוכן</small></button>`).join('')}</div>`, { full: false });
+    ${soon.map((name) => `<button type="button" disabled>${name}<small>עוד לא מוכן</small></button>`).join('')}
+    ${member || !LIVE ? '<button type="button" id="menu-delete">מחיקת חשבון</button>' : ''}</div>`, { full: false });
   $('#menu-about').onclick = () => aboutPage();
+  if ($('#menu-delete')) $('#menu-delete').onclick = deletePage;
   $('#menu-invite').onclick = invite;
   if (member) $('#menu-out').onclick = async () => { member = null; data.forget(); await signOut(); sheet.close(); go('welcome'); };
   else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
 };
+function deletePage() {
+  open(`<h2 id="sheet-title">למחוק את החשבון?</h2>
+    <p>השם, המייל ושאר הפרטים שלך יימחקו, ואי אפשר לשחזר אותם.</p>
+    <p>הדירוגים שנתת יישארו, בלי שום קשר אלייך.</p>
+    <p class="error" role="alert" id="problem" hidden>המחיקה לא הצליחה. אפשר לנסות שוב.</p>
+    <div><button class="primary" type="button" id="keep">להשאיר את החשבון</button>
+    <button class="quiet" type="button" id="delete">כן, למחוק את החשבון</button></div>`, { full: false });
+  $('#keep').onclick = () => sheet.close();
+  $('#delete').onclick = async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    $('#problem').hidden = true;
+    try { await data.deleteAccount(); } catch { button.disabled = false; $('#problem').hidden = false; return; }
+    member = null;
+    data.forget();
+    await signOut();
+    go('welcome');
+    open(`<div class="center"><h2 id="sheet-title">החשבון נמחק</h2><p class="sub">תודה שהיית חלק מהקהילה.</p></div>
+      <button class="primary" type="button" id="home">סגירה</button>`, { full: false });
+    $('#home').onclick = () => sheet.close();
+  };
+}
 function aboutPage({ how = false } = {}) {
   open(`${about(COLORS)}<button class="primary" type="button" id="home">${document.body.dataset.page === 'app' ? 'למקומות' : 'חזרה'}</button>`);
   $('#home').onclick = () => sheet.close();
