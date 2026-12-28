@@ -438,3 +438,9 @@ if (LIVE) {
   places = await data.greenPlaces();
   go('welcome');
 }
+
+// The logo stays for at least a second and a bit, so that it is seen and does not flash.
+setTimeout(() => {
+  $('#splash').classList.add('done');
+  setTimeout(() => $('#splash').remove(), 400);
+}, Math.max(0, 1300 - performance.now()));
