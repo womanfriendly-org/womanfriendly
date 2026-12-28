@@ -153,7 +153,7 @@ $('#menu').onclick = () => {
     ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}
     ${soon.map((name) => `<button type="button" disabled>${name}<small>עוד לא מוכן</small></button>`).join('')}</div>`, { full: false });
   $('#menu-invite').onclick = invite;
-  if (member) $('#menu-out').onclick = async () => { member = null; await signOut(); sheet.close(); go('welcome'); };
+  if (member) $('#menu-out').onclick = async () => { member = null; data.forget(); await signOut(); sheet.close(); go('welcome'); };
   else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
 };
 async function invite(e) {
@@ -216,8 +216,10 @@ function chooseColor(p, back) {
   open(`
     <div class="center"><h2 id="sheet-title">איך הרגשת ב${safe(p.name)}?</h2><p class="sub">לחיצה אחת, והדירוג נשמר</p></div>
     ${Object.entries(COLORS).map(([id, name]) => `<button class="color ${id}" type="button" data-color="${id}">${icon(id)}<b>${name}</b></button>`).join('')}
+    <div id="mine" aria-live="polite"></div>
     <p class="lock">${icon('lock')}הדירוג נשמר בלי השם שלך</p>`,
   { back });
+  showMine(p, $('#mine'));
   sheet.querySelectorAll('[data-color]').forEach((button) => {
     button.onclick = async () => {
       const color = button.dataset.color;
@@ -229,6 +231,29 @@ function chooseColor(p, back) {
   });
 }
 
+/** Her own rating, while it can still be changed. It comes in below the colours, so nothing moves under her finger. */
+async function showMine(p, box) {
+  const color = await data.myRating(p.id).catch(() => null);
+  if (!color || !box.isConnected) return;
+  box.innerHTML = `<p class="sub center">הדירוג שלך: <b>${COLORS[color]}</b>. בחירה חדשה תחליף אותו.</p>
+    <button class="quiet" type="button">ביטול הדירוג</button>`;
+  $('button', box).onclick = (e) => cancelRating(e.currentTarget, p);
+}
+
+async function cancelRating(button, p) {
+  button.disabled = true;
+  let title = 'הדירוג בוטל', text = 'הוא נמחק, וכבר לא משפיע על המקום.';
+  try { await data.cancel(p.id); } catch (error) {
+    title = 'הדירוג לא בוטל';
+    text = error.message === 'no_rating' ? 'אפשר לבטל דירוג עד 24 שעות אחרי שנתת אותו.' : 'משהו השתבש אצלנו. אפשר לנסות שוב.';
+  }
+  open(`<div class="center" style="margin-top:12dvh"><h2 id="sheet-title">${title}</h2><p class="sub">${text}</p></div>
+    <div class="end"><button class="primary" type="button" id="home">חזרה למפה</button>
+    <button class="quiet" type="button" id="again">חזרה לדירוג המקום</button></div>`);
+  $('#home').onclick = () => sheet.close();
+  $('#again').onclick = () => chooseColor(p);
+}
+
 function notSaved(error, p, back) {
   const guest = error.message === 'login';
   open(`<div class="center" style="margin-top:12dvh"><h2 id="sheet-title">הדירוג לא נשמר</h2>
@@ -238,13 +263,13 @@ function notSaved(error, p, back) {
 }
 
 /** A question that can always be skipped. */
-function ask({ title, note = '', options, onSend, next }) {
+function ask({ title, note = '', options, onSend, next, back }) {
   open(`
     <div><h2 id="sheet-title">${title}</h2><p class="sub">${note}</p></div>
     <div class="choices" role="group" aria-labelledby="sheet-title">
       ${Object.entries(options).map(([id, name]) => `<button type="button" data-option="${id}" aria-pressed="false">${name}${icon('check')}</button>`).join('')}</div>
     <div class="end"><button class="primary" type="button" id="send" disabled>שליחה</button>
-    <button class="quiet" type="button" id="skip">דילוג</button></div>`);
+    <button class="quiet" type="button" id="skip">דילוג</button></div>`, { back });
   const chosen = new Set();
   sheet.querySelectorAll('[data-option]').forEach((button) => {
     button.onclick = () => {
@@ -260,7 +285,8 @@ function ask({ title, note = '', options, onSend, next }) {
 const askReason = (p, color) => ask({
   title: 'מה השפיע על התחושה שלך במקום?',
   note: 'התשובות של כולן יחד עוזרות לנו להבין מה צריך להשתנות במקומות בילוי. התשובה שלך אנונימית, ואינה דיווח על אירוע.',
-  options: REASONS, onSend: (list) => data.sendReasons(p.id, color, list), next: () => thanksHelp(color),
+  options: REASONS, onSend: (list) => data.sendReasons(p.id, color, list), next: () => thanksHelp(p, color),
+  back: () => chooseColor(p), // a wrong tap: here she can change or cancel
 });
 
 function thanksGreen(p) {
@@ -270,8 +296,9 @@ function thanksGreen(p) {
     <div class="end"><button class="primary" type="button" id="invite">הזמיני חברה${icon('share')}</button>
     <div class="vibes" role="group" aria-labelledby="vibes-title"><p class="sub" id="vibes-title">איזו אווירה יש שם? (לא חובה)</p>
       ${Object.entries(VIBES).map(([id, name]) => `<button type="button" data-vibe="${id}" aria-pressed="false">${name}</button>`).join('')}</div>
-    <button class="quiet" type="button" id="home">חזרה למפה</button></div>`);
+    <div class="links"><button class="quiet" type="button" id="home">חזרה למפה</button><button class="quiet" type="button" id="cancel">ביטול הדירוג</button></div></div>`);
   $('#home').onclick = () => { sheet.close(); map.goTo(p, true); };
+  $('#cancel').onclick = (e) => cancelRating(e.currentTarget, p);
   $('#invite').onclick = invite;
   vibePicker(p);
 }
@@ -292,7 +319,7 @@ function vibePicker(p) {
   }
 }
 
-async function thanksHelp(color) {
+async function thanksHelp(p, color) {
   const contacts = await data.help();
   if (color === 'red') contacts.sort((a, b) => (b.id === 'police') - (a.id === 'police'));
   open(`
@@ -300,8 +327,10 @@ async function thanksHelp(color) {
       ? '<h2 id="sheet-title">אפשר לפנות לעזרה</h2><p>אם את צריכה תמיכה, אלה הגורמים שאפשר לפנות אליהם. המספרים מופיעים כאן גם כטקסט.</p>'
       : '<h2 id="sheet-title">תודה ששיתפת</h2><p>מצטערות לשמוע. הדירוג שלך נכנס לרמזור של המקום, ועוזר לנשים אחרות לבחור מקומות שבהם ירגישו בטוחות ונינוחות יותר.</p><p style="margin-top:.75rem">ואם תרצי להתייעץ או לדבר על מה שקרה, אפשר לפנות לכאן:</p>'}</div>
     <div class="help">${contacts.map((c) => `<a href="tel:${c.number}"><span><b>${safe(c.name)}</b><small>${safe(c.note)}</small></span><span class="number" dir="ltr">${c.number}</span></a>`).join('')}</div>
-    <div class="end"><button class="secondary" type="button" id="home">חזרה למפה</button></div>`);
+    <div class="end"><button class="secondary" type="button" id="home">חזרה למפה</button>
+    <button class="quiet" type="button" id="cancel">ביטול הדירוג</button></div>`);
   $('#home').onclick = () => sheet.close();
+  $('#cancel').onclick = (e) => cancelRating(e.currentTarget, p);
 }
 
 /* ---------- start ---------- */
