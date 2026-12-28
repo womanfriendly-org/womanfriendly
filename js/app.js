@@ -1,3 +1,4 @@
+import { restore, signIn, signOut } from './auth.js';
 import { googleIcon, icon } from './icons.js';
 import { EMPTY } from './pin.js';
 import { LIVE } from './settings.js';
@@ -17,7 +18,7 @@ const LEGAL = 'הדירוגים מבוססים על חוויות אישיות ש
 const $ = (selector, root = document) => root.querySelector(selector);
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const main = $('#main'), sheet = $('#sheet');
-let places = [], filter = 'all', canRate = true;
+let places = [], filter = 'all', canRate = true, member = null;
 
 /* ---------- welcome and join ---------- */
 const pages = ['welcome', 'join', 'app'];
@@ -30,10 +31,16 @@ function go(page) {
 $('[data-join=google]').innerHTML = `הצטרפי עם Google${googleIcon}`;
 $('[data-join=phone]').innerHTML = `הצטרפי עם טלפון${icon('phone')}`;
 for (const button of document.querySelectorAll('[data-join]')) button.onclick = LIVE ? notOpen : joinForm;
-$('#login').onclick = LIVE ? notOpen : () => go('app');
+$('#login').onclick = LIVE ? () => signIn().catch(signInFailed) : () => go('app');
 
 function notOpen() {
   open(`<div class="center"><h2 id="sheet-title">עוד רגע נפתחות</h2><p class="sub">ההצטרפות ל-Woman Friendly עוד לא נפתחה. אנחנו בונות את הקהילה בהדרגה.</p></div>
+    <button class="primary" type="button" id="home">סגירה</button>`, { full: false });
+  $('#home').onclick = () => sheet.close();
+}
+
+function signInFailed() {
+  open(`<div class="center"><h2 id="sheet-title">הכניסה לא הצליחה</h2><p class="sub">אפשר לנסות שוב.</p></div>
     <button class="primary" type="button" id="home">סגירה</button>`, { full: false });
   $('#home').onclick = () => sheet.close();
 }
@@ -143,10 +150,11 @@ $('#menu').onclick = () => {
   const soon = ['מי אנחנו', 'איך מגדירים SOS בטלפון', 'תקנון ופרטיות', 'מחיקת חשבון'];
   open(`<h2 id="sheet-title">תפריט</h2><div class="menu">
     <button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>
-    <button type="button" id="menu-start">חזרה למסך הפתיחה</button>
+    ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}
     ${soon.map((name) => `<button type="button" disabled>${name}<small>עוד לא מוכן</small></button>`).join('')}</div>`, { full: false });
   $('#menu-invite').onclick = invite;
-  $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
+  if (member) $('#menu-out').onclick = async () => { member = null; await signOut(); sheet.close(); go('welcome'); };
+  else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
 };
 async function invite(e) {
   const text = 'בואי להצטרף אליי ל-Woman Friendly: https://womanfriendly.org';
@@ -217,11 +225,11 @@ function chooseColor(p, back) {
 }
 
 function notSaved(error, p, back) {
-  const closed = error.message === 'closed';
+  const guest = error.message === 'login';
   open(`<div class="center" style="margin-top:12dvh"><h2 id="sheet-title">הדירוג לא נשמר</h2>
-    <p class="sub">${closed ? 'שמירת הדירוגים עוד לא נפתחה.' : 'משהו השתבש אצלנו. אפשר לנסות שוב.'}</p></div>
-    <div class="end"><button class="primary" type="button" id="again">${closed ? 'חזרה למפה' : 'לנסות שוב'}</button></div>`);
-  $('#again').onclick = closed ? () => sheet.close() : () => chooseColor(p, back);
+    <p class="sub">${guest ? 'רק חברות שנכנסו לחשבון יכולות לדרג.' : 'משהו השתבש אצלנו. אפשר לנסות שוב.'}</p></div>
+    <div class="end"><button class="primary" type="button" id="again">${guest ? 'למסך הפתיחה' : 'לנסות שוב'}</button></div>`);
+  $('#again').onclick = guest ? () => { sheet.close(); go('welcome'); } : () => chooseColor(p, back);
 }
 
 /** A question that can always be skipped. */
@@ -277,5 +285,26 @@ async function thanksHelp(color) {
 }
 
 /* ---------- start ---------- */
-places = await data.greenPlaces();
-go(LIVE && location.hash === '#map' ? 'app' : 'welcome'); // #map: a look at the real map before joining opens
+if (LIVE) {
+  let failed = false, stranger = false;
+  try {
+    const arriving = new URLSearchParams(location.search).has('code');
+    await restore();
+    const row = await data.me();
+    if (row?.status === 'approved') {
+      member = row;
+      canRate = row.gender !== 'male';
+      $('#rate-button').hidden = !canRate;
+    } else {
+      stranger = arriving;
+      await signOut();
+    }
+  } catch { failed = true; }
+  places = await data.greenPlaces().catch(() => []);
+  go(member || location.hash === '#map' ? 'app' : 'welcome'); // #map: a look at the real map before joining opens
+  if (failed) signInFailed();
+  else if (stranger) notOpen();
+} else {
+  places = await data.greenPlaces();
+  go('welcome');
+}
