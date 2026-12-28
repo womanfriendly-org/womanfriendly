@@ -71,6 +71,8 @@ export async function search(text, near) {
     .filter((p) => p?.type);
 }
 
+// Google's own '(regions)' group leaves neighbourhoods out.
+const AREAS = ['locality', 'sublocality', 'neighborhood', 'sublocality_level_1', 'administrative_area_level_2'];
 let areaToken;
 export async function searchAreas(text) {
   const input = text.trim();
@@ -78,7 +80,7 @@ export async function searchAreas(text) {
   const { AutocompleteSuggestion, AutocompleteSessionToken } = await (await google()).importLibrary('places');
   areaToken ??= new AutocompleteSessionToken();
   const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-    input, sessionToken: areaToken, language: 'he', region: 'il', includedRegionCodes: ['il'], includedPrimaryTypes: ['(regions)'],
+    input, sessionToken: areaToken, language: 'he', region: 'il', includedRegionCodes: ['il'], includedPrimaryTypes: AREAS,
   });
   return suggestions.filter((s) => s.placePrediction).map(({ placePrediction: p }) => ({
     name: p.mainText?.text ?? p.text.text, address: (p.secondaryText?.text ?? '').replace(/,? ?ישראל$/, ''),
