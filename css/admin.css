@@ -1,0 +1,88 @@
+/* The admin page. A computer first: the menu on the right. On a phone the menu moves to the bottom. */
+.admin { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100dvh; }
+.admin > header { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 1.5rem; padding: 1.75rem 1rem; background: var(--wine); color: #fff; }
+.admin .home { display: grid; justify-items: center; gap: .5rem; color: #fff; font-size: .9375rem; text-underline-offset: 4px; }
+.admin .home img { padding: 5px; border-radius: 50%; background: var(--bg); }
+.admin nav { display: grid; gap: .4rem; }
+.admin nav a { display: flex; align-items: center; gap: .8rem; min-height: 50px; padding: 0 1rem; border-radius: 14px; color: #fff; font-weight: 500; font-size: 1.0625rem; text-decoration: none; }
+.admin nav a:hover { background: #ffffff1a; }
+.admin nav a[aria-current] { background: var(--rose); color: var(--wine); font-weight: 700; }
+.admin header :focus-visible { outline-color: #fff; }
+.invite { display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 52px; margin-top: auto; border-radius: 16px; background: var(--rose-soft); color: var(--wine); font-weight: 700; }
+.invite:hover { background: var(--rose); }
+
+.admin main { width: 100%; max-width: 1160px; margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.1rem; align-content: start; }
+.admin h1 { font-size: 2.1rem; line-height: 1.2; outline: none; }
+.admin h1 + .sub { margin-top: -1rem; }
+.admin .sub { color: var(--muted); }
+.panel { min-width: 0; padding: 1.1rem 1.25rem; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
+.panel h2 { display: flex; align-items: center; gap: .55rem; margin-bottom: .6rem; font-size: 1.3rem; }
+.news { background: var(--rose-soft); border-color: transparent; }
+.news ul { font-weight: 700; color: var(--wine); }
+.news .sub { font-size: .9375rem; color: var(--ink); }
+.numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
+.number { display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: start; }
+.number > b { grid-area: 1 / 1; color: var(--wine); font-size: 2.3rem; line-height: 1.2; }
+.number .badge { grid-area: 1 / 2; }
+.number h2, .number p { grid-column: 1 / 3; }
+.number h2 { margin: .3rem 0 0; font-size: 1.15rem; }
+.number p { color: var(--muted); font-size: .9375rem; }
+.two { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.1rem; align-items: start; }
+.none { color: var(--muted); }
+
+.admin table { width: 100%; border-collapse: collapse; }
+.admin th { padding: .5rem .7rem; background: var(--rose-soft); color: var(--wine); text-align: start; font-size: .9375rem; }
+.admin th:first-child { border-radius: 0 10px 10px 0; }
+.admin th:last-child { border-radius: 10px 0 0 10px; }
+.admin td { padding: .6rem .7rem; border-bottom: 1px solid var(--line); }
+.admin td:first-child { color: var(--wine); font-weight: 700; }
+.admin td:last-child { white-space: nowrap; }
+.admin tr:last-child td { border-bottom: 0; }
+.tag { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .65rem; border-radius: 99px; color: var(--ink); font-weight: 500; font-size: .9375rem; }
+.tag .icon { width: 1.3em; height: 1.3em; }
+.tag.green { background: #E4F0E0; } .tag.green .icon { color: var(--green); }
+.tag.orange { background: #FBEEDB; } .tag.orange .icon { color: #a8590a; }
+.tag.red { background: #F7E0DD; } .tag.red .icon { color: #b3261e; }
+
+.bars { display: grid; gap: .7rem; margin: .8rem 0 0; }
+.bars dd { display: flex; align-items: center; gap: .7rem; margin: .15rem 0 0; }
+.bars i { flex: 1; height: 12px; border-radius: 99px; background: linear-gradient(var(--wine), var(--wine)) right / calc(var(--part) * 100%) 100% no-repeat #f1e2de; }
+.bars b { min-width: 1.5em; color: var(--wine); }
+
+.admin .chips button { min-height: 44px; padding: 0 1.1rem; border-radius: 99px; background: var(--surface); border: 1.5px solid var(--line); color: var(--wine); font-weight: 500; }
+.admin .chips button[aria-pressed=true] { background: var(--wine); border-color: var(--wine); color: #fff; }
+.rows { display: grid; gap: .7rem; }
+.rows button, .rows div { width: 100%; display: flex; align-items: center; gap: .9rem; padding: .8rem 1rem; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-align: start; }
+.rows button:hover { border-color: var(--wine); }
+.rows span:not(.badge) { min-width: 0; }
+.rows b { display: block; color: var(--wine); font-size: 1.0625rem; }
+.rows small { display: block; color: var(--muted); font-size: .9375rem; }
+/* The state of a place is never in the colours of the ratings. */
+.state { flex: none; margin-inline-start: auto; padding: .15rem .75rem; border-radius: 99px; background: var(--line); color: var(--ink); font-size: .875rem; font-weight: 500; }
+.state.down { background: var(--muted); color: #fff; }
+.admin .wide, .admin .more { max-width: 320px; }
+.admin .sheet h3 { margin-bottom: .4rem; font-size: 1.15rem; }
+
+@media (min-width: 860px) { .admin dialog { width: 540px; } }
+@media (max-width: 1100px) { .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .admin { display: block; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .admin > header { position: static; height: auto; padding: max(.6rem, env(safe-area-inset-top)) 1rem 0; background: none; }
+  .admin .home { color: var(--wine); gap: 0; }
+  .admin .home img { width: 66px; height: 66px; padding: 0; }
+  .admin > header .invite { display: none; }
+  .admin nav { position: fixed; inset: auto 0 0; z-index: 5; grid-template-columns: repeat(4, 1fr); gap: .25rem; padding: .4rem .6rem max(.4rem, env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
+  .admin nav a { flex-direction: column; justify-content: center; gap: .1rem; min-height: 56px; padding: 0; color: var(--ink); font-size: .875rem; }
+  .admin nav a:hover { background: none; }
+  .admin nav a[aria-current] { background: var(--rose); }
+  .admin main { padding: .8rem 1rem 1.5rem; gap: .9rem; }
+  .admin h1 { font-size: 1.75rem; }
+  .admin h1 + .sub { margin-top: -.8rem; }
+  .numbers { gap: .7rem; }
+  .panel { padding: .9rem 1rem; }
+  .number > b { font-size: 1.75rem; }
+  .number .badge { width: 38px; height: 38px; }
+  .number h2 { font-size: 1.05rem; }
+  .admin .wide, .admin .more { max-width: none; }
+  .admin th, .admin td { padding-inline: .4rem; }
+}
