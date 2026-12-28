@@ -1,6 +1,8 @@
 // Talks to Supabase with the secret key. Server only.
+import { secret } from './secret.js';
+
 const url = () => process.env.SUPABASE_URL;
-const key = () => process.env.SUPABASE_SECRET_KEY;
+const key = () => secret('SUPABASE_SECRET_KEY');
 
 export async function db(path, { method = 'GET', body, headers = {} } = {}) {
   const res = await fetch(`${url()}/rest/v1/${path}`, {
