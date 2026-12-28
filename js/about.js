@@ -53,7 +53,7 @@ const text = (list) => list.map((t) => `<p>${t}</p>`).join('');
 const steps = (list) => `<ol class="chain">${list.map((t) => `<li>${t}</li>`).join('')}</ol>`;
 export const about = (colors) => `<article class="about">
   <h2 id="sheet-title">מי אנחנו?</h2>
-  <p class="lead">Woman Friendly היא תנועה של נשים הפועלות יחד לקידום מרחב ציבורי טוב יותר לנשים.</p>
+  <p class="lead">Woman Friendly היא תנועה הפועלת לקידום מרחב ציבורי טוב יותר לנשים.</p>
   <p>אנחנו מאמינות שלכל אישה יש קול, ושכאשר אנחנו פועלות יחד, הקול שלנו הופך לכוח משמעותי.</p>
   <p>Woman Friendly מזמינה נשים להיות חלק מקהילה שמקדמת שינוי, מעודדת מעורבות ומאמינה בכוח שלנו להשפיע.</p>
   <p class="pull">נשים הן רוב בעל מאפיינים של מיעוט.</p>
