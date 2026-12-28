@@ -3,7 +3,7 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.SUPABASE_URL = 'http://db';
-process.env.SUPABASE_SECRET_KEY = 'test';
+process.env.SUPABASE_SECRET_KEY = 'te\nst ';
 process.env.GOOGLE_MAPS_SERVER_KEY = 'test';
 const { default: endpoint } = await import('../api/rate.js');
 
@@ -29,6 +29,7 @@ beforeEach(() => {
 globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) => {
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
   const target = new URL(address);
+  if (headers.apikey) assert.equal(headers.apikey, 'test');
   if (target.hostname === 'places.googleapis.com') return json(googleAnswer);
   if (target.pathname === '/auth/v1/user') {
     const id = headers.Authorization.slice(7);
@@ -117,4 +118,12 @@ test('a place outside Israel or of another type is refused', async () => {
 test('bad input is refused', async () => {
   assert.equal((await rate('dana', 'blue')).code, 400);
   assert.equal((await call('dana', { action: 'rate', color: 'green', google_place_id: 'x&status=eq.down' })).code, 400);
+});
+test('an unexpected error never reaches the log with its text', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const works = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('sb_secret_x is an invalid header value'); };
+  t.after(() => { globalThis.fetch = works; });
+  assert.equal((await rate('dana', 'green')).code, 500);
+  assert.deepEqual(log.mock.calls[0].arguments, ['TypeError']);
 });
