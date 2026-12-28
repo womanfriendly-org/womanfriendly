@@ -238,7 +238,7 @@ $('#menu').onclick = () => {
   else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
 };
 async function invite(e) {
-  const text = 'בואי להצטרף אליי ל-Woman Friendly: https://womanfriendly.org';
+  const text = 'הוזמנת להצטרף לקהילת Woman Friendly: נשים שמדרגות יחד מקומות בילוי, כדי שכולנו נדע איפה מרגישים טוב.\nhttps://womanfriendly.org';
   const button = e.currentTarget;
   try {
     await navigator.share({ text });
