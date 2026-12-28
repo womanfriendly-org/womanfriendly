@@ -6,9 +6,9 @@ import { handler } from './_lib/http.js';
  * Her ratings stay. They hold only a random key, and what linked that key to her is deleted here.
  */
 export default handler(async (req) => {
-  const id = await signedIn(req);
-  if (!id) return { status: 401, error: 'login' };
+  const user = await signedIn(req);
+  if (!user) return { status: 401, error: 'login' };
   if (req.body?.confirm !== true) return { status: 400, error: 'confirm' };
-  await deleteUser(id);
+  await deleteUser(user.id);
   return { ok: true };
 });
