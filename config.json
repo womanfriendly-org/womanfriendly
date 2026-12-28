@@ -10,5 +10,6 @@
   "correction_hours": 24,
   "max_ratings_per_day": 30,
   "where_to_go": true,
-  "joining_open": false
+  "joining_open": false,
+  "everyone_invites": false
 }
