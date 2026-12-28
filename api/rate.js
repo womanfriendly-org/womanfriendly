@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs';
+import config from '../config.json' with { type: 'json' };
 import { approvedMember, db } from './_lib/db.js';
 import { checkPlace } from './_lib/google.js';
 import { handler } from './_lib/http.js';
 import { refreshPlace } from './_lib/refresh-place.js';
 
-const config = JSON.parse(readFileSync(new URL('../config.json', import.meta.url)));
 const HOUR = 60 * 60 * 1000;
 const COLORS = ['green', 'orange', 'red'];
 const VIBES = ['friends', 'date', 'quiet', 'lively'];
