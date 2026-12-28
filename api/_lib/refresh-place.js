@@ -16,12 +16,14 @@ export async function refreshPlace(placeId, config, now = Date.now()) {
     await db(`ratings?id=in.(${next.ignoreIds.join(',')})`, { method: 'PATCH', body: { ignored: true } });
   }
   const justDropped = place.status === 'green' && next.status === 'down';
+  // Back without waiting: the only bad rating was corrected or cancelled, so the drop never counted.
+  const undone = place.status === 'down' && next.status !== 'down' && !next.ignoreIds.length;
   await db(`places?id=eq.${placeId}`, {
     method: 'PATCH',
     body: {
       status: next.status,
       dropped_at: next.droppedAt,
-      drop_count: place.drop_count + (justDropped ? 1 : 0),
+      drop_count: Math.max(0, place.drop_count + (justDropped ? 1 : 0) - (undone ? 1 : 0)),
       vibes: topVibes(ratings.filter((r) => !r.ignored)),
     },
   });
