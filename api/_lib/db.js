@@ -1,4 +1,5 @@
 // Talks to Supabase with the secret key. Server only.
+import config from '../../config.json' with { type: 'json' };
 import { secret } from './secret.js';
 
 const url = () => process.env.SUPABASE_URL;
@@ -20,7 +21,7 @@ export async function db(path, { method = 'GET', body, headers = {} } = {}) {
   return res.status === 204 ? null : res.json();
 }
 
-/** The id of whoever is signed in, as Supabase confirms it, or null. */
+/** Whoever is signed in, as Supabase confirms it, or null. */
 export async function signedIn(req) {
   const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
   if (!token) return null;
@@ -28,7 +29,8 @@ export async function signedIn(req) {
     headers: { apikey: key(), Authorization: `Bearer ${token}` },
   });
   if (!res.ok) return null;
-  return (await res.json()).id ?? null;
+  const user = await res.json();
+  return user.id ? user : null;
 }
 
 /** Deletes the sign-in itself. The database then deletes her row in members too. */
@@ -41,10 +43,17 @@ export async function deleteUser(id) {
 
 /** The approved member behind the request, or null. */
 export async function approvedMember(req) {
-  const id = await signedIn(req);
-  if (!id) return null;
+  const user = await signedIn(req);
+  if (!user) return null;
   const [member] = await db(
-    `members?id=eq.${encodeURIComponent(id)}&status=eq.approved&select=id,gender,is_admin,rater_key`,
+    `members?id=eq.${encodeURIComponent(user.id)}&status=eq.approved&select=id,gender,is_admin,rater_key`,
   );
   return member ?? null;
+}
+
+/** The member whose personal link this is, if she may invite. For now only the admin may. */
+export async function inviter(code) {
+  if (typeof code !== 'string' || !/^[0-9a-f]{12}$/.test(code)) return null;
+  const who = config.everyone_invites ? '' : '&is_admin=eq.true';
+  return (await db(`members?invite_code=eq.${code}&status=eq.approved${who}&select=id`))[0] ?? null;
 }
