@@ -1,10 +1,12 @@
+import { secret } from './secret.js';
+
 const TYPES = ['restaurant', 'cafe', 'bar', 'pub', 'wine_bar', 'coffee_shop', 'night_club'];
 
 /** Checks with Google that this is a restaurant, café or bar in Israel. Returns its location, or null. */
 export async function checkPlace(placeId) {
   const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
     headers: {
-      'X-Goog-Api-Key': process.env.GOOGLE_MAPS_SERVER_KEY,
+      'X-Goog-Api-Key': secret('GOOGLE_MAPS_SERVER_KEY'),
       'X-Goog-FieldMask': 'location,types,addressComponents',
     },
   });
