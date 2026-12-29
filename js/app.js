@@ -71,7 +71,7 @@ function loginPage() {
 /** link: she is already in, and adds a phone to her account. */
 function phonePage({ link = false, join = false, back, typed = '' }) {
   open(`<form class="code" novalidate><div><h2 id="sheet-title">${join ? 'אימות טלפון' : link ? 'חיבור טלפון לחשבון' : 'כניסה עם טלפון'}</h2>
-      <p class="sub">${join ? 'כך כל חשבון שייך לאדם אחד.' : link ? 'אחרי החיבור אפשר להיכנס גם עם הטלפון.' : ''} נשלח לך קוד ב-SMS.</p></div>
+      <p class="sub">${link ? 'אחרי החיבור אפשר להיכנס גם עם הטלפון. ' : ''}נשלח לך קוד ב-SMS.</p></div>
     <div class="field"><label for="phone">מספר טלפון</label><div class="box"><input id="phone" type="tel" dir="ltr" autocomplete="tel" placeholder="050-1234567" value="${safe(typed)}">${icon('phone')}</div>
       <p class="error" role="alert" id="problem" hidden></p></div>
     <button class="primary" type="submit">שליחת קוד</button></form>`, { full: false, back });
