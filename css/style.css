@@ -18,7 +18,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.5 'Heebo', system-ui, sans-serif; }
+body { margin: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--bg); color: var(--text); font: 400 1rem/1.5 'Heebo', system-ui, sans-serif; }
 h1, h2, p, ul { margin: 0; padding: 0; }
 h1, h2, h3 { margin: 0; color: var(--wine); font-family: var(--display); font-weight: 700; text-wrap: balance; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -317,25 +317,90 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
   .welcome-actions { gap: .5rem; }
 }
 
-/* computer */
-@media (min-width: 860px) {
-  #welcome { display: grid; grid-template: 1fr 1fr / 1fr 1fr; column-gap: 0; padding: 0; }
-  .hero { grid-column: 2; grid-row: 1 / 3; max-height: none; border-radius: 0 36px 36px 0; }
-  .welcome-top { grid-column: 1; align-self: end; padding-bottom: 1rem; }
-  .welcome-top .logo { width: 170px; height: 170px; margin: 0; }
-  .welcome-top h1 { font-size: 2.8rem; max-width: 14em; margin-inline: auto; }
-  .welcome-actions { grid-column: 1; align-self: start; margin: 0 auto; }
-  #main { display: grid; grid-template: auto auto auto 1fr / 420px 1fr; }
+/* a small phone */
+@media (max-width: 350px) {
+  .tiles { gap: .4rem; }
+  .tiles button { padding: .4rem .2rem; font-size: .875rem; }
+  .tabs button { padding: 0 .65rem; }
+  .trust span { font-size: 0; }
+  .trust u { font-size: .8125rem; }
+}
+/* a big phone, or an open folding phone */
+@media (min-width: 560px) { .list ul { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); } .list li:not(.card) { grid-column: 1 / -1; } }
+
+/* the opening screen, side by side. A tablet held upright keeps the picture on top */
+@media (min-width: 740px) and (orientation: landscape), (min-width: 560px) and (max-height: 500px) {
+  #welcome { display: grid; grid-template: 1fr 1fr / 1fr 1.15fr; padding: 2rem; max-width: 1500px; margin: 0 auto; }
+  .hero { grid-column: 2; grid-row: 1 / 3; align-self: center; min-height: 0; max-height: calc(100dvh - 4rem); aspect-ratio: 1.3; border-radius: 36px; }
+  .hero img { object-position: 50% 30%; }
+  .welcome-top { grid-column: 1; align-self: end; padding: 0 1rem 1rem; }
+  .welcome-top .logo { width: clamp(110px, 12vw, 170px); height: auto; margin: 0; }
+  .welcome-top h1 { font-size: clamp(1.6rem, 3vw, 2.8rem); }
+  .welcome-actions { grid-column: 1; align-self: start; margin: 0 auto; padding-inline: 1rem; }
+}
+
+/* WIDE: a computer, a tablet, or a phone on its side. The same condition is in js/settings.js */
+@media (min-width: 740px), (min-width: 560px) and (max-height: 500px) {
+  /* the list beside the map, and the button to rate in the top bar, where it hides nothing */
+  #main { --side: clamp(280px, 36vw, 420px); display: grid; grid-template: auto auto auto 1fr / var(--side) minmax(0, 1fr); }
   .area, .tiles, .toolbar { grid-column: 1; }
-  .list { grid-column: 1; grid-row: 4; }
+  .area { padding-inline: 1rem; }
+  .area-results { inset-inline: 1rem; }
+  .list { grid-column: 1; grid-row: 4; padding-bottom: 1.5rem; }
   .map { grid-column: 2; grid-row: 1 / 5; margin-inline-start: 0; }
-  .map-card { inset-inline: auto 1rem; bottom: 1.8rem; width: 380px; }
-  #main.picked .floating { display: flex; }
   #main[data-view] .list, #main[data-view] .map { display: block; }
-  .map-world { width: 1200px; height: 1560px; }
   .tabs { display: none; }
-  .floating { left: auto; right: 210px; transform: translateX(50%); width: 300px; }
-  dialog, dialog.full { margin: auto; width: 460px; height: auto; max-height: 94dvh; border-radius: 28px; }
-  dialog.full .sheet { min-height: min(720px, 94dvh); }
+  .map-card { inset-inline: auto 1rem; bottom: 1.8rem; width: min(380px, 100% - 2rem); }
+  .map-world { width: 1200px; height: 1560px; }
+  .floating, #main.picked .floating { display: flex; inset: -62px auto auto 1rem; transform: none; width: auto; min-height: 48px; padding-inline: 1.6rem; box-shadow: none; }
+  .floating.view-only { max-width: 36%; padding: .4rem 1rem; font-size: .875rem; }
+
+  .list ul { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+  .card > button { display: flex; align-items: stretch; min-height: 116px; }
+  .card .picture { flex: none; width: 116px; height: auto; }
+  .card .picture .icon { width: 40px; height: 40px; }
+  .card .info { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: .4rem; }
+  .card .info b { font-size: 1.2rem; }
+  .card .credit { inset: auto 0 0 auto; width: 116px; max-width: none; padding: .2rem .4rem; border-radius: 0; font-size: .6875rem; }
+
+  dialog, dialog.full { margin: auto; width: min(460px, 100% - 2rem); height: fit-content; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); border-radius: 28px; }
+  dialog.full { width: min(540px, 100% - 2rem); }
+  dialog.full:has(.about) { width: min(720px, 100% - 2rem); }
+  dialog:has(.menu) { width: 320px; margin: 4.4rem 1rem auto auto; }
+  .sheet, dialog.full .sheet { min-height: 0; padding: .75rem 1.75rem 1.75rem; }
+  .sheet .center[style], .thanks { margin-top: 1rem !important; }
+  .color { flex: none; min-height: 124px; }
+  .results { min-height: 260px; }
+  .end { margin-top: .5rem; }
+}
+/* a phone on its side: every line counts */
+@media (min-width: 560px) and (max-height: 500px) {
+  #welcome { padding: .75rem 1rem; grid-template-rows: auto auto; align-content: center; }
+  .hero { max-height: calc(100dvh - 1.5rem); min-height: 0; border-radius: 24px; }
+  .welcome-top { padding-bottom: 0; }
+  .welcome-top .logo { width: 64px; height: 64px; padding: 2px; }
+  .welcome-top h1 { font-size: 1.4rem; margin-top: .2rem; }
+  .rule { display: none; }
+  .welcome-top .quiet { min-height: 36px; }
+  .welcome-actions { padding-top: .2rem; gap: .4rem; }
+  .welcome-actions .primary, .welcome-actions .secondary { min-height: 44px; font-size: 1rem; }
+  .top { padding-block: 2px; }
+  .top .logo { width: 44px; height: 44px; }
+  .floating, #main.picked .floating { top: -46px; min-height: 44px; font-size: 1rem; }
+  .toolbar { position: absolute; top: -46px; right: 64px; width: calc(50% - 100px); padding: 0; }
+  .map { margin-bottom: .6rem; }
+  .map-card .picture { width: 60px; height: 60px; }
+  .tiles { padding-bottom: .5rem; }
+  .tiles button { min-height: 44px; padding: .3rem; gap: .25rem; font-size: .875rem; white-space: nowrap; }
+  .tiles .icon { width: 1.25em; height: 1.25em; }
+  dialog, dialog.full { max-height: calc(100dvh - 1rem); }
+  dialog:has(.menu) { margin-top: .5rem; }
+  .sheet, dialog.full .sheet { gap: .7rem; padding-bottom: 1rem; }
+  .sos-badge { width: 72px; height: 72px; }
+  .sos-badge .icon { width: 44px; height: 44px; }
+  /* all three colours at once, so that none is chosen only because it was seen first */
+  .color { flex-direction: row; gap: .75rem; min-height: 54px; }
+  .color .icon { width: 34px; height: 34px; }
+  .results { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
