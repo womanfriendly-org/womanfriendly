@@ -103,6 +103,8 @@ export const join = (details) => call('join', details);
 /** The text a friend gets, with the personal link that lets her join. */
 export const invitation = (member) =>
   `הוזמנת להצטרף לקהילת Woman Friendly: נשים שמדרגות יחד מקומות בילוי ומשפיעות על תרבות הבילוי.\nhttps://womanfriendly.org/?i=${member.invite_code}`;
+/** What she writes goes only to the model that answers. Nothing is kept. */
+export const where = (messages, only) => call('where', { messages, only });
 export const deleteAccount = () => call('delete-account', { confirm: true });
 export async function call(name, body) {
   const token = await accessToken();

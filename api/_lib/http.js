@@ -14,7 +14,7 @@ export function handler(run) {
       return res.status(status).json(body);
     } catch (error) {
       // Only our own short messages are logged. Any other message may hold a key or a rating.
-      console.error(/^(database|google) \d+$/.test(error.message) ? error.message : error.name);
+      console.error(/^(database|google|gemini) \d+$/.test(error.message) ? error.message : error.name);
       return res.status(500).json({ error: 'server' });
     }
   };

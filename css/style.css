@@ -143,8 +143,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* where she is: a blue dot, as on every map */
 .me { position: absolute; width: 20px; height: 20px; transform: translate(-50%, -50%); border-radius: 50%; background: #2a6fdb; border: 3px solid #fff; box-shadow: 0 0 0 7px #2a6fdb33, 0 1px 4px #0005; pointer-events: none; }
 .elsewhere { position: absolute; top: .75rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1.5rem); min-height: 44px; padding: .4rem 1.1rem; border-radius: 99px; background: #fff; color: var(--wine); font-weight: 600; font-size: .9375rem; box-shadow: 0 3px 12px #53183630; }
-.picked[data-view=map] .floating { display: none; }
-.floating { position: absolute; bottom: calc(1.9rem + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(68%, 300px); box-shadow: 0 6px 18px #53183640; z-index: 2; }
+.picked[data-view=map] .actions { display: none; }
+.actions { position: absolute; inset: auto 1.6rem calc(1.9rem + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; pointer-events: none; }
+.actions > * { pointer-events: auto; box-shadow: 0 6px 18px #53183640; }
+.actions button { flex: 1 1 0; max-width: 230px; gap: .5rem; padding-inline: .6rem; white-space: nowrap; }
+.actions .secondary { background: var(--surface); }
+.actions .secondary:hover { background: var(--rose-soft); }
 
 .view-only { padding: .7rem 1.1rem; border-radius: 18px; background: var(--surface); color: var(--ink); text-align: center; font-size: .9375rem; }
 
@@ -258,11 +262,36 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
 .help a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 68px; padding: .7rem 1.1rem; background: #fff; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); text-decoration: none; }
 .help a:hover { border-color: var(--wine); }
 .help small { display: block; color: var(--muted); font-size: .875rem; }
-.help .number { font-weight: 700; font-size: 1.4rem; color: var(--wine); }
+.help .number { flex: none; white-space: nowrap; font-weight: 700; font-size: 1.4rem; color: var(--wine); }
 .menu a { min-height: 54px; display: flex; align-items: center; border-bottom: 1px solid #f0dadf; font-weight: 600; color: var(--ink); text-decoration: none; }
 .menu button { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f0dadf; font-weight: 600; color: var(--ink); }
 .menu button:disabled { color: var(--muted); cursor: default; font-weight: 400; }
 .menu small { font-weight: 400; font-size: .875rem; }
+
+/* the talk with the helper */
+.talk { display: grid; gap: .7rem; align-content: start; }
+.said { max-width: 88%; padding: .7rem 1rem; border-radius: 20px; overflow-wrap: anywhere; scroll-margin-top: 5rem; }
+.sheet:has(.talk) .bar { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.said.her { justify-self: end; background: var(--wine); color: #fff; border-end-end-radius: 6px; }
+.said.guide { justify-self: start; background: var(--surface); border: 1px solid var(--line); border-end-start-radius: 6px; }
+.said .help { margin-top: .7rem; }
+.pick { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; column-gap: .85rem; width: 100%; padding: .6rem; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); text-align: start; }
+.pick:hover { border-color: var(--wine); }
+.pick .picture { grid-row: 1 / 3; width: 76px; height: 76px; border-radius: 14px; }
+.pick .picture .icon { width: 32px; height: 32px; }
+.pick b { display: block; color: var(--wine); font: 700 1.2rem/1.25 var(--display); }
+.pick small { display: block; color: var(--muted); font-size: .875rem; }
+.pick .why { grid-column: 2; margin-top: .25rem; font-size: .9375rem; }
+.wait { display: flex; gap: .35rem; padding: 1rem; }
+.wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--wine); animation: wait 1s infinite alternate; }
+.wait i:nth-child(2) { animation-delay: .25s; }
+.wait i:nth-child(3) { animation-delay: .5s; }
+@keyframes wait { from { opacity: .25; } }
+.ask { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: .5rem; margin-top: auto; padding: .5rem 0; background: var(--bg); }
+.ask .box { flex: 1; min-width: 0; border-radius: 99px; }
+.send { flex: none; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; background: var(--wine); color: #fff; }
+.send:hover { background: var(--wine-hover); }
+.send:disabled { opacity: .5; cursor: default; }
 
 /* setting up the SOS of the phone */
 .sos { display: grid; justify-items: center; gap: .8rem; margin-block: auto; }
@@ -322,6 +351,9 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
   .tiles { gap: .4rem; }
   .tiles button { padding: .4rem .2rem; font-size: .875rem; }
   .tabs button { padding: 0 .65rem; }
+  .actions { inset-inline: 1.25rem; gap: .4rem; }
+  .actions button { min-width: 0; font-size: .9375rem; gap: .3rem; padding-inline: .3rem; }
+  .actions .icon { width: 1.2em; height: 1.2em; }
   .trust span { font-size: 0; }
   .trust u { font-size: .8125rem; }
 }
@@ -352,8 +384,10 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
   .tabs { display: none; }
   .map-card { inset-inline: auto 1rem; bottom: 1.8rem; width: min(380px, 100% - 2rem); }
   .map-world { width: 1200px; height: 1560px; }
-  .floating, #main.picked .floating { display: flex; inset: -62px auto auto 1rem; transform: none; width: auto; min-height: 48px; padding-inline: 1.6rem; box-shadow: none; }
-  .floating.view-only { max-width: 36%; padding: .4rem 1rem; font-size: .875rem; }
+  .actions, #main.picked .actions { display: flex; flex-wrap: nowrap; align-items: center; inset: -62px auto auto 1rem; max-width: calc(50% - 60px); }
+  .actions > * { box-shadow: none; }
+  .actions button { flex: none; width: auto; min-height: 48px; padding-inline: clamp(.75rem, 1.5vw, 1.4rem); font-size: clamp(.9375rem, 1.6vw, 1.125rem); }
+  .actions .view-only { padding: .4rem 1rem; font-size: .8125rem; line-height: 1.3; }
 
   .list ul { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
   .card > button { display: flex; align-items: stretch; min-height: 116px; }
@@ -386,7 +420,11 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
   .welcome-actions .primary, .welcome-actions .secondary { min-height: 44px; font-size: 1rem; }
   .top { padding-block: 2px; }
   .top .logo { width: 44px; height: 44px; }
-  .floating, #main.picked .floating { top: -46px; min-height: 44px; font-size: 1rem; }
+  .actions, #main.picked .actions { top: -46px; }
+  .actions { gap: .4rem; }
+  .actions button { min-height: 44px; padding-inline: .7rem; font-size: .875rem; }
+  .actions .icon { width: 1.25em; height: 1.25em; }
+  .actions .view-only { display: none; }
   .toolbar { position: absolute; top: -46px; right: 64px; width: calc(50% - 100px); padding: 0; }
   .map { margin-bottom: .6rem; }
   .map-card .picture { width: 60px; height: 60px; }

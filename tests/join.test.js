@@ -5,10 +5,13 @@ process.env.SUPABASE_URL = 'http://db';
 process.env.SUPABASE_SECRET_KEY = 'test';
 const { default: endpoint } = await import('../api/join.js');
 const ADMIN = 'aaaaaaaaaaaa', FRIEND = 'bbbbbbbbbbbb';
-let members, users;
-beforeEach(() => {
+let members, users, mails, mailWorks;
+beforeEach((t) => {
+  t.mock.method(console, 'error', () => {});
+  mails = [];
+  mailWorks = true;
   members = [
-    { id: 'boss', status: 'approved', is_admin: true, invite_code: ADMIN },
+    { id: 'boss', status: 'approved', is_admin: true, email: 'boss@example.com', invite_code: ADMIN },
     { id: 'dana', status: 'approved', is_admin: false, invite_code: FRIEND },
   ];
   users = {
@@ -19,6 +22,7 @@ beforeEach(() => {
 });
 globalThis.fetch = async (url, { method = 'GET', headers, body } = {}) => {
   const target = new URL(url);
+  if (target.hostname === 'api.resend.com') { mails.push(JSON.parse(body)); return new Response('{}', { status: mailWorks ? 200 : 403 }); }
   if (target.pathname === '/auth/v1/user') {
     const user = users[headers.Authorization.slice(7)];
     return user ? Response.json(user) : new Response('{}', { status: 401 });
@@ -62,4 +66,14 @@ test('the required details are really required', async () => {
 test('the trial stops at 30 members', async () => {
   while (members.length < 30) members.push({ id: `m${members.length}`, status: 'approved' });
   assert.equal((await join('noa')).error, 'full');
+});
+test('the admin gets one mail about a new member, and a failed mail does not stop the joining', async () => {
+  await join('noa', { name: '<b>Noa</b>' });
+  await join('noa');
+  assert.equal(mails.length, 1);
+  assert.deepEqual(mails[0].to, ['boss@example.com']);
+  assert.ok(mails[0].html.includes('&lt;b&gt;Noa') && !mails[0].html.includes('<b>'));
+  members.pop();
+  mailWorks = false;
+  assert.equal((await join('noa')).code, 200);
 });

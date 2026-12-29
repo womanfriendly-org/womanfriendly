@@ -6,12 +6,15 @@ process.env.SUPABASE_URL = 'http://db';
 process.env.SUPABASE_SECRET_KEY = 'test';
 const { default: endpoint } = await import('../api/admin.js');
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b';
-let tables;
-beforeEach(() => {
+let tables, mails, mailWorks;
+beforeEach((t) => {
+  t.mock.method(console, 'error', () => {});
+  mails = [];
+  mailWorks = true;
   const at = '2026-12-20T21:14:00.000Z';
   tables = {
     members: [
-      { id: 'boss', name: 'M', gender: 'female', status: 'approved', is_admin: true, rater_key: 'k0', joined_at: at },
+      { id: 'boss', name: 'M', email: 'boss@example.com', gender: 'female', status: 'approved', is_admin: true, rater_key: 'k0', joined_at: at },
       { id: 'dana', name: 'D', gender: 'female', status: 'approved', is_admin: false, rater_key: 'k1', joined_at: at },
     ],
     places: [{ id: A, status: 'down', drop_count: 1, dropped_at: at, vibes: [] }, { id: B, status: 'green', drop_count: 0, vibes: [] }],
@@ -25,11 +28,13 @@ beforeEach(() => {
 globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) => {
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
   const target = new URL(address);
+  if (target.hostname === 'api.resend.com') { mails.push(JSON.parse(body)); return json({}, mailWorks ? 200 : 403); }
+  if (target.hostname === 'places.googleapis.com') return json({ location: { latitude: 1, longitude: 2 }, displayName: { text: 'Bar' } });
   if (target.pathname === '/auth/v1/user') return json({ id: headers.Authorization.slice(7) });
   const wanted = target.searchParams.get('select')?.split(',');
   const found = tables[target.pathname.split('/').pop()].filter((row) => [...target.searchParams]
     .filter(([k]) => !['select', 'order', 'limit'].includes(k))
-    .every(([k, v]) => (v.startsWith('in.') ? v.slice(4, -1).split(',').includes(String(row[k])) : String(row[k]) === v.slice(3))));
+    .every(([k, v]) => (v.startsWith('gt.') ? row[k] > v.slice(3) : v.startsWith('in.') ? v.slice(4, -1).split(',').includes(String(row[k])) : String(row[k]) === v.slice(3))));
   if (method === 'PATCH') found.forEach((row) => Object.assign(row, JSON.parse(body)));
   return json(wanted ? found.map((row) => Object.fromEntries(wanted.map((k) => [k, row[k] ?? null]))) : found);
 };
@@ -82,4 +87,17 @@ test('the numbers of the pilot', () => {
     rating('a', 'green', '2026-12-02T10:00:00Z'), rating('a', 'red', '2026-12-09T10:00:00Z'),
     rating('b', 'green', '2026-12-05T10:00:00Z'), rating('gone', 'green', '2026-12-20T10:00:00Z'),
   ]), { members: 2, ratings: 4, greens: 3, returned: 1 });
+});
+test('the summary goes only to the admin, with totals and no names of women', async () => {
+  tables.places[0].dropped_at = new Date().toISOString();
+  tables.places[0].google_place_id = 'g';
+  tables.members[1].invited_by = 'boss';
+  assert.equal((await call('dana', { action: 'summary' })).code, 403);
+  assert.equal(mails.length, 0);
+  assert.equal((await call('boss', { action: 'summary' })).code, 200);
+  assert.deepEqual(mails[0].to, ['boss@example.com']);
+  assert.ok(mails[0].text.includes('50% (1 מתוך 2)') && mails[0].text.includes('Bar') && mails[0].text.includes('דרכך: 0'));
+  assert.ok(!/k0|k1|dana/.test(mails[0].text));
+  mailWorks = false;
+  assert.equal((await call('boss', { action: 'summary' })).code, 502);
 });

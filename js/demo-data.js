@@ -69,6 +69,11 @@ export async function sendVibes(id, vibes) { mine(id).vibes = vibes; }
 export async function sendReasons() { /* anonymous: nothing about her is kept */ }
 export const myRating = async (id) => mine(id)?.color ?? null;
 export async function cancel(id) { ratings.splice(ratings.indexOf(mine(id)), 1); }
+/** A pretend helper: the real one is in api/where. */
+export async function where(messages, only) {
+  const found = (await greenPlaces()).filter((p) => !only || only.includes(p.id)).slice(0, 3);
+  return { reply: 'הנה כמה רעיונות מהמפה. כדאי להתקשר ולוודא שיש מקום.', picks: found.map((p) => ({ id: p.id, why: 'דוגמה להסבר קצר' })), needs_help: false };
+}
 export function forget() { /* nothing is remembered */ }
 export async function join() { /* nothing is sent */ }
 export const invitation = () => 'הזמנה לדוגמה: https://womanfriendly.org';

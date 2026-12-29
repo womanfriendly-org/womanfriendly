@@ -8,9 +8,10 @@ process.env.GOOGLE_MAPS_SERVER_KEY = 'test';
 const { default: endpoint } = await import('../api/rate.js');
 
 const PLACE = 'ChIJtestplace01';
-let tables, googleAnswer, seq;
+let tables, googleAnswer, seq, mails;
 beforeEach(() => {
   seq = 0;
+  mails = [];
   googleAnswer = {
     location: { latitude: 32, longitude: 34 }, types: ['bar'],
     addressComponents: [{ types: ['country'], shortText: 'IL' }],
@@ -30,6 +31,7 @@ globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) 
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
   const target = new URL(address);
   if (headers.apikey) assert.equal(headers.apikey, 'test');
+  if (target.hostname === 'api.resend.com') { mails.push(JSON.parse(body)); return json({}); }
   if (target.hostname === 'places.googleapis.com') return json(googleAnswer);
   if (target.pathname === '/auth/v1/user') {
     const id = headers.Authorization.slice(7);
@@ -169,4 +171,15 @@ test('an unexpected error never reaches the log with its text', async (t) => {
   t.after(() => { globalThis.fetch = works; });
   assert.equal((await rate('dana', 'green')).code, 500);
   assert.deepEqual(log.mock.calls[0].arguments, ['TypeError']);
+});
+test('the admin hears that a place went down, not in what colour or by whom', async () => {
+  tables.members.push({ id: 'boss', gender: 'female', status: 'approved', is_admin: true, email: 'boss@example.com' });
+  googleAnswer.displayName = { text: 'Bar' };
+  await rate('dana', 'green');
+  assert.equal(mails.length, 0);
+  await rate('noa', 'red');
+  await rate('dana', 'orange');
+  assert.equal(mails.length, 1); // once, not for every rating of a place that is already down
+  assert.ok(mails[0].text.includes('Bar'));
+  assert.ok(!/noa|k2|אדום|כתום|red|orange/.test(mails[0].text));
 });

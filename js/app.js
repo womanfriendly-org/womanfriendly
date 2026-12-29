@@ -4,8 +4,9 @@ import { enterCode, phone, profile, restore, returning, sendCode, signIn, signOu
 import { googleIcon, icon } from './icons.js';
 import { israeliMobile } from './phone.js';
 import { EMPTY } from './pin.js';
-import { LIVE, WIDE } from './settings.js';
+import { LIVE, WHERE, WIDE } from './settings.js';
 import { createSos } from './sos.js';
+import { createWhere } from './where.js';
 import { COLORS, REASONS, TYPES, VIBES, safe } from './words.js';
 
 const data = await import(LIVE ? './live-data.js' : './demo-data.js');
@@ -191,7 +192,7 @@ function mayRate(may) {
   canRate = may;
   $('#rate-button').hidden = !may;
   $('.view-only')?.remove();
-  if (!may) $('#rate-button').insertAdjacentHTML('afterend', '<p class="floating view-only">כאן רק נשים מדרגות. את המפה אפשר לראות בלי הגבלה.</p>');
+  if (!may) $('#actions').insertAdjacentHTML('beforeend', '<p class="view-only">כאן רק נשים מדרגות. את המפה אפשר לראות בלי הגבלה.</p>');
 }
 $('[data-tab=map]').innerHTML = `${icon('map')}מפה`;
 $('[data-tab=list]').innerHTML = `${icon('list')}רשימה`;
@@ -371,6 +372,10 @@ sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); 
 sheet.addEventListener('close', refresh);
 
 const sos = createSos(open, () => sheet.close());
+const helper = createWhere({ open, data, legal: LEGAL, all: () => places, show: (p) => `${photo(p)}<span><b>${nameOf(p)}</b><small>${where(p)}</small></span>`, visit: (p, back) => placePage(p, back), help: async () => contactList(await data.help()) });
+$('#where-button').hidden = !WHERE;
+$('#where-button').innerHTML = `${icon('answers')}לאן לצאת?`;
+$('#where-button').onclick = () => helper.page();
 
 $('#menu').onclick = openMenu;
 function openMenu() {
@@ -388,7 +393,7 @@ function openMenu() {
   if ($('#menu-phone')) $('#menu-phone').onclick = () => phonePage({ link: true });
   if ($('#menu-delete')) $('#menu-delete').onclick = deletePage;
   if (canInvite()) $('#menu-invite').onclick = share;
-  if (member) $('#menu-out').onclick = async () => { member = null; data.forget(); await signOut(); sheet.close(); go('welcome'); };
+  if (member) $('#menu-out').onclick = async () => { member = null; data.forget(); helper.forget(); await signOut(); sheet.close(); go('welcome'); };
   else $('#menu-start').onclick = () => { sheet.close(); go('welcome'); };
 }
 function deletePage() {
@@ -437,7 +442,7 @@ async function share(e) {
   }
 }
 
-async function placePage(p) {
+async function placePage(p, back) {
   await data.fill([p]).catch(() => {});
   const text = encodeURIComponent([p.name, p.address].filter(Boolean).join(', '));
   const google = `https://www.google.com/maps/search/?api=1&query=${text}${LIVE ? `&query_place_id=${encodeURIComponent(p.id)}` : ''}`;
@@ -451,8 +456,8 @@ async function placePage(p) {
       <button type="button" id="share">${icon('share')}<span>שיתוף</span></button></div>
     <p class="line good">${icon('green')}מומלץ על ידי נשים בקהילה</p>
     ${canRate ? `<button class="primary" type="button" id="go">דרגי את המקום</button>` : ''}
-    <p class="legal">${LEGAL}</p>`);
-  if (canRate) $('#go').onclick = () => chooseColor(p, () => placePage(p));
+    <p class="legal">${LEGAL}</p>`, { back });
+  if (canRate) $('#go').onclick = () => chooseColor(p, () => placePage(p, back));
   $('#share').onclick = async () => {
     const place = `${p.name ?? ''}\n${google}`;
     try { await navigator.share({ text: place }); } catch (error) {
@@ -612,7 +617,7 @@ async function thanksHelp(p, color) {
     <div>${color === 'red'
       ? '<h2 id="sheet-title">אפשר לפנות לעזרה</h2><p>אם את צריכה תמיכה, אלה הגורמים שאפשר לפנות אליהם. המספרים מופיעים כאן גם כטקסט.</p>'
       : '<h2 id="sheet-title">תודה ששיתפת</h2><p>מצטערות לשמוע. הדירוג שלך נכנס לרמזור של המקום, ועוזר לנשים אחרות לבחור מקומות שבהם ירגישו בטוחות ונינוחות יותר.</p><p style="margin-top:.75rem">ואם תרצי להתייעץ או לדבר על מה שקרה, אפשר לפנות לכאן:</p>'}</div>
-    <div class="help">${contacts.map((c) => `<a href="tel:${c.number}"><span><b>${safe(c.name)}</b><small>${safe(c.note)}</small></span><span class="number" dir="ltr">${c.number}</span></a>`).join('')}</div>
+    ${contactList(contacts)}
     <button class="quiet" type="button" id="help-sos">איך מגדירים SOS בטלפון</button>
     <div class="end"><button class="secondary" type="button" id="home">חזרה למפה</button>
     <button class="quiet" type="button" id="cancel">ביטול הדירוג</button></div>`);
@@ -620,6 +625,9 @@ async function thanksHelp(p, color) {
   $('#help-sos').onclick = () => sos.phones(() => thanksHelp(p, color));
   $('#cancel').onclick = (e) => cancelRating(e.currentTarget, p);
 }
+
+const contactList = (contacts) =>
+  `<div class="help">${contacts.map((c) => `<a href="tel:${c.number}"><span><b>${safe(c.name)}</b><small>${safe(c.note)}</small></span><span class="number" dir="ltr">${c.number}</span></a>`).join('')}</div>`;
 
 /* ---------- start ---------- */
 if (LIVE) {
