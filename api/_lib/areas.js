@@ -11,6 +11,33 @@ const AREAS = [
   ['נתניה', 32.32, 34.855], ['חדרה', 32.434, 34.92], ['מודיעין', 31.9, 35.01], ['רחובות', 31.894, 34.81], ['אשדוד', 31.8, 34.645],
   ['אשקלון', 31.668, 34.57], ['ירושלים', 31.778, 35.215], ['חיפה', 32.8, 34.99], ['באר שבע', 31.252, 34.79], ['אילת', 29.557, 34.95],
 ];
+const LONG = [...new Set(AREAS.flatMap(([name]) => name.split(/[, ]+/)).map((w) => w.replace(/^ו/, '')))].filter((w) => w.length > 5 && w !== 'הסביבה');
+/** One letter is missing, extra or different. */
+function oneOff(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i += 1;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1);
+}
+/** The model sometimes misses a letter in the name of an area. */
+export const spell = (text) => text.replace(/[א-ת]{5,}/g, (word) => {
+  const ways = [0, 1, 2].map((n) => word.match(new RegExp(`^([ובלמש]{${n}})(.+)$`))).filter(Boolean);
+  if (ways.some(([, , rest]) => LONG.includes(rest))) return word;
+  for (const [, before, rest] of ways) {
+    const right = LONG.find((w) => oneOff(rest, w));
+    if (right) return before + right;
+  }
+  return word;
+});
+
+/** Why a place fits, from its area and vibes alone: "ביפו, מקום שמח לערב עם חברות". */
+export function reason(area, vibes) {
+  const how = [['quiet', 'שקט'], ['lively', 'שמח']].filter(([v]) => vibes.includes(v)).map(([, w]) => w).join(' ו');
+  const what = [['friends', 'לערב עם חברות'], ['date', 'לדייט']].filter(([v]) => vibes.includes(v)).map(([, w]) => w).join(' או ');
+  const where = area && `ב${area.replace(`${TLV}, `, '').replace(/^הנמל$/, 'נמל תל אביב').replace(/^הצפון/, 'צפון')}`;
+  return [where, how ? `מקום ${[how, what].filter(Boolean).join(' ')}` : what && `מתאים ${what}`].filter(Boolean).join(', ');
+}
+
 const KM = 111.32, FAR = 6;
 
 /** The nearest area to a location, or null when none is near. */
