@@ -55,7 +55,8 @@ const views = {
       <div class="two">
         ${card('clipboard', 'דירוגים אחרונים', latest.length ? table(latest) : '<p class="none">עוד אין דירוגים.</p>')}
         ${card('answers', 'מה השפיע על התחושה?', reasons(all.answers.all, 'הסיכום יופיע אחרי 3 תשובות.'))}
-      </div>`;
+      </div>
+      <button class="secondary wide" type="button" data-summary>שלחי לי סיכום במייל</button><p class="sub" role="status" id="mailed"></p>`;
   },
   async ratings() {
     const list = all.ratings.filter((r) => color === 'all' || r.color === color);
@@ -95,8 +96,17 @@ document.addEventListener('click', async (e) => {
   if (on('color')) { color = on('color').dataset.color; shown = PAGE; await show(); $(`[data-color=${color}]`)?.focus(); }
   else if (on('more')) { shown += PAGE; await show(); }
   else if (on('place')) openPlace(all.places.find((p) => p.id === on('place').dataset.place));
+  else if (on('summary')) summary(on('summary'));
   else if (on('share')) share(on('share'));
 });
+
+async function summary(button) {
+  const say = (text) => { $('#mailed').textContent = text; };
+  button.disabled = true;
+  say('רגע, שולחת');
+  try { await call('admin', { action: 'summary' }); say('הסיכום נשלח למייל שלך.'); } catch { say('המייל לא נשלח. אפשר לנסות שוב.'); }
+  button.disabled = false;
+}
 
 async function share(button) {
   const text = invitation(member);

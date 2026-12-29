@@ -1,4 +1,5 @@
 // The real Google map, in the site's soft colours. Street names stay, other businesses are hidden.
+import { WIDE } from './settings.js';
 import { google } from './google.js';
 import { EMPTY, pinSvg } from './pin.js';
 
@@ -48,7 +49,7 @@ export function createMap(element, onPick, { onMove = () => {}, onDrag = () => {
       };
       map = new GoogleMap(element.querySelector('.google-map'), {
         center: { lat: 32.0745, lng: 34.7755 }, zoom: 14, minZoom: 7,
-        styles: STYLE, disableDefaultUI: true, zoomControl: matchMedia('(min-width: 860px)').matches,
+        styles: STYLE, disableDefaultUI: true, zoomControl: matchMedia(WIDE).matches,
         gestureHandling: 'greedy', clickableIcons: false, keyboardShortcuts: true,
       });
       map.addListener('idle', () => { if (shown() && !waiting && map.getBounds()) onMove(map.getBounds().toJSON()); });

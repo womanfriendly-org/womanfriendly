@@ -4,7 +4,7 @@ import { enterCode, phone, profile, restore, returning, sendCode, signIn, signOu
 import { googleIcon, icon } from './icons.js';
 import { israeliMobile } from './phone.js';
 import { EMPTY } from './pin.js';
-import { LIVE } from './settings.js';
+import { LIVE, WIDE } from './settings.js';
 import { createSos } from './sos.js';
 import { COLORS, REASONS, TYPES, VIBES, safe } from './words.js';
 
@@ -270,7 +270,7 @@ async function showHome() {
   $('#filters').innerHTML = Object.entries(TYPES)
     .map(([id, name]) => `<button type="button" data-type="${id}" aria-pressed="${filter === id}">${icon(id)}${name}</button>`)
     .join('');
-  const listShown = main.dataset.view === 'list' || matchMedia('(min-width: 860px)').matches;
+  const listShown = main.dataset.view === 'list' || matchMedia(WIDE).matches;
   const near = places.filter((p) => inside(p, area));
   const from = me && inside(me, area) ? me : area && middle(area);
   if (from) near.sort((a, b) => distance(a, from) - distance(b, from));
@@ -349,6 +349,7 @@ $('.tabs').onclick = (e) => {
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   showHome();
 };
+matchMedia(WIDE).addEventListener('change', () => { if (document.body.dataset.page === 'app') showHome(); }); // the phone was turned
 $('#rate-button').onclick = () => choosePlace();
 
 /* ---------- sheet ---------- */
@@ -375,13 +376,13 @@ $('#menu').onclick = openMenu;
 function openMenu() {
   open(`<h2 id="sheet-title">תפריט</h2><div class="menu">
     ${member?.is_admin ? '<a href="admin.html">ניהול</a>' : ''}
-    <button type="button" id="menu-about">קראי עלינו</button>
     ${canInvite() ? `<button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>` : ''}
-    ${member && !phone() ? `<button type="button" id="menu-phone">חיבור טלפון לחשבון${icon('phone')}</button>` : ''}
-    ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}
     <button type="button" id="menu-sos">איך מגדירים SOS בטלפון</button>
+    ${member && !phone() ? `<button type="button" id="menu-phone">חיבור טלפון לחשבון${icon('phone')}</button>` : ''}
+    <button type="button" id="menu-about">קראי עלינו</button>
     <a href="terms.html" target="_blank">תקנון ופרטיות</a>
-    ${member || !LIVE ? '<button type="button" id="menu-delete">מחיקת חשבון</button>' : ''}</div>`, { full: false });
+    ${member || !LIVE ? '<button type="button" id="menu-delete">מחיקת חשבון</button>' : ''}
+    ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}</div>`, { full: false });
   $('#menu-about').onclick = () => aboutPage();
   $('#menu-sos').onclick = () => sos.phones(openMenu);
   if ($('#menu-phone')) $('#menu-phone').onclick = () => phonePage({ link: true });
