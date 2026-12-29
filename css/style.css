@@ -301,6 +301,7 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
 .sos .lead { font-size: 1.2rem; font-weight: 700; color: var(--wine); text-wrap: balance; }
 .sos p { max-width: 21rem; }
 .sos-end { gap: .7rem; }
+.sos-never { justify-content: center; min-height: 44px; }
 .note { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; border-radius: 16px; background: #F6E4DA; font-size: .9375rem; }
 .note .icon { color: var(--wine); }
 .note a { display: inline-block; padding: .3rem 0; color: var(--wine); font-weight: 700; }
@@ -331,6 +332,7 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
 
 .terms { max-width: 640px; margin: 0 auto; padding: 1.2rem 1.5rem 3rem; display: grid; gap: .7rem; }
 .terms .logo { display: block; margin: 0 auto; }
+.sheet .terms { padding: 0 0 1.5rem; width: 100%; }
 .terms h1 { font-size: 1.9rem; text-align: center; }
 .terms h2 { font-size: 1.35rem; margin-top: 1rem; }
 .terms p, .terms li { line-height: 1.75; }
