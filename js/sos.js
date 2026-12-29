@@ -38,7 +38,8 @@ const PHONES = {
   },
 };
 
-const SEEN = 'wf-sos';
+const SEEN = 'wf-sos'; // 'done', or when it was last shown
+const DAY = 86_400_000;
 const seen = () => { try { return localStorage.getItem(SEEN); } catch { return 'done'; } };
 const keep = (value) => { try { localStorage.setItem(SEEN, value); } catch { /* private window */ } };
 
@@ -46,14 +47,14 @@ const keep = (value) => { try { localStorage.setItem(SEEN, value); } catch { /* 
 export function createSos(open, close) {
   const $ = (selector) => document.querySelector(`#sheet ${selector}`);
 
-  /** Once, before the map. If she did not choose, once more on her next visit, and never again. */
+  /** Before the map, at most once a day, until she sets it up or asks not to see it again. */
   function welcome() {
     const last = seen();
-    if (last === 'done') return;
-    keep(last ? 'done' : 'later');
-    intro(!last);
+    if (last === 'done' || Date.now() - Number(last) < DAY) return;
+    keep(String(Date.now()));
+    intro();
   }
-  function intro(again) {
+  function intro() {
     open(`<div class="sos center">
       <div class="sos-badge">${icon('safe')}</div>
       <h2 id="sheet-title">רגע לפני שמתחילות</h2>
@@ -61,11 +62,11 @@ export function createSos(open, close) {
       <p>נלווה אותך בצעדים פשוטים להגדרת פיצ'ר חירום מובנה במכשיר, שיכול להיות שימושי במצבים שונים.</p></div>
       <div class="end sos-end"><button class="primary" type="button" id="sos-start">בואי נתחיל</button>
         <button class="secondary" type="button" id="sos-skip">דלגי לעת עתה</button>
-        ${again ? '<button class="quiet" type="button" id="sos-later">תזכירי לי אחר כך</button>' : ''}
+        <label class="check sos-never"><input type="checkbox" id="sos-never">אל תציגי לי את ההודעה הזאת שוב</label>
         <p class="note">${icon('info')}<span>ההגדרה מתבצעת בטלפון שלך, דרך מערכת ההפעלה.</span></p></div>`);
-    $('#sos-start').onclick = () => { keep('done'); phones(() => intro(again)); };
-    $('#sos-skip').onclick = () => { keep('done'); close(); };
-    if (again) $('#sos-later').onclick = close;
+    $('#sos-start').onclick = () => { keep('done'); phones(intro); };
+    $('#sos-skip').onclick = close;
+    $('#sos-never').onchange = (e) => keep(e.currentTarget.checked ? 'done' : String(Date.now()));
   }
   function phones(back) {
     open(`<div class="center"><h2 id="sheet-title">באיזה טלפון את משתמשת?</h2><p class="sub">נציג עבורך הוראות מותאמות.</p></div>
