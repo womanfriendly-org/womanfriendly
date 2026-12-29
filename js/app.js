@@ -177,8 +177,7 @@ function joinForm() {
       return;
     }
     if (LIVE) { invite.keep(null); location.reload(); return; }
-    canRate = gender.value !== 'male';
-    $('#rate-button').hidden = !canRate;
+    mayRate(gender.value !== 'male');
     go('app');
     sos.welcome();
   };
@@ -187,6 +186,13 @@ function joinForm() {
 /* ---------- home: map and list ---------- */
 $('#menu').innerHTML = icon('menu');
 $('#rate-button').innerHTML = `${icon('plus')}דרגי מקום`;
+/** A man sees the map and does not rate. Without a word about it, the site looks broken to him. */
+function mayRate(may) {
+  canRate = may;
+  $('#rate-button').hidden = !may;
+  $('.view-only')?.remove();
+  if (!may) $('#rate-button').insertAdjacentHTML('afterend', '<p class="floating view-only">כאן רק נשים מדרגות. את המפה אפשר לראות בלי הגבלה.</p>');
+}
 $('[data-tab=map]').innerHTML = `${icon('map')}מפה`;
 $('[data-tab=list]').innerHTML = `${icon('list')}רשימה`;
 $('#how-link').innerHTML = `${icon('green')}<span>רק מקומות שנשים המליצו עליהם. <u>איך זה עובד?</u></span>`;
@@ -257,7 +263,8 @@ $('#here').onclick = locate;
 }
 main.addEventListener('click', (e) => { if (e.target.closest('[data-everywhere]')) setArea(holding(places.filter((p) => p.lat != null))); });
 
-let turn = 0, drawnList;
+const PAGE = 10; // Google charges for every name and photo
+let turn = 0, drawnList, most = PAGE;
 async function showHome() {
   const mine = ++turn; // the map moves faster than names arrive, and only the last call may draw
   $('#filters').innerHTML = Object.entries(TYPES)
@@ -265,28 +272,33 @@ async function showHome() {
     .join('');
   const listShown = main.dataset.view === 'list' || matchMedia('(min-width: 860px)').matches;
   const near = places.filter((p) => inside(p, area));
-  if (filter !== 'all' || listShown) await data.fill(near).catch(() => {}); // names cost money, so only for what she sees
+  const from = me && inside(me, area) ? me : area && middle(area);
+  if (from) near.sort((a, b) => distance(a, from) - distance(b, from));
+  // Only what she sees. The type is known only from Google, so choosing one asks about all the places in the area.
+  if (filter !== 'all') await data.fill(near).catch(() => {});
+  else if (listShown) await data.fill(near.slice(0, most)).catch(() => {});
   if (mine !== turn) return;
   const fits = (p) => filter === 'all' || p.type === filter;
   map.show(places.filter(fits), places);
   if (picked && !fits(picked)) pick(null);
-  const from = me && inside(me, area) ? me : area && middle(area);
   const shown = near.filter(fits);
-  if (from) shown.sort((a, b) => distance(a, from) - distance(b, from));
   const elsewhere = !shown.length && places.some((p) => p.lat != null);
   $('.elsewhere').hidden = !elsewhere;
   $('#list-title').textContent = shown.length === 1 ? 'מקום אחד מומלץ באזור הזה' : `${shown.length} מקומות מומלצים באזור הזה`;
   const html = shown.length
-    ? shown.map((p) => `<li class="card"><button type="button" data-id="${p.id}">${photo(p)}<span class="info"><span><b>${safe(p.name)}</b><small>${where(p)}</small></span><span class="good-tag">${icon('green')}מומלץ</span></span></button>${credit(p)}</li>`).join('')
+    ? shown.slice(0, most).map((p) => `<li class="card"><button type="button" data-id="${p.id}">${photo(p)}<span class="info"><span><b>${nameOf(p)}</b><small>${where(p)}</small></span><span class="good-tag">${icon('green')}מומלץ</span></span></button>${credit(p)}</li>`).join('')
+      + (shown.length > most ? '<li><button class="secondary" type="button" data-more>להציג עוד מקומות</button></li>' : '')
     : `<li class="empty">${elsewhere ? 'אין כאן עדיין מקומות מומלצים. אפשר לחפש אזור אחר.<button class="quiet" type="button" data-everywhere>להראות את כל המקומות</button>' : EMPTY}</li>`;
   if (drawnList !== html) $('#places').innerHTML = html; // the same photos are not asked for again
   drawnList = html;
 }
 const row = (p) =>
-  `<span class="badge">${icon(p.type)}</span><span><b>${safe(p.name)}</b><small>${where(p)}</small></span>`;
-const where = (p) => `${TYPES[p.type]} · ${safe(p.address)}`;
+  `<span class="badge">${icon(p.type)}</span><span><b>${nameOf(p)}</b><small>${where(p)}</small></span>`;
+// Google may not answer, or not all of it. The place is still recommended.
+const nameOf = (p) => safe(p.name ?? 'מקום מומלץ');
+const where = (p) => [TYPES[p.type], safe(p.address ?? '')].filter(Boolean).join(' · ');
 /** Loaded only when it is about to be seen, because every photo costs. Without one, a drawing of the type. */
-const photo = (p) => `<span class="picture">${icon(p.type)}${p.photo ? `<img src="${safe(p.photo.src)}" alt="" loading="lazy">` : ''}</span>`;
+const photo = (p) => `<span class="picture">${icon(p.type ?? 'pin')}${p.photo ? `<img src="${safe(p.photo.src)}" alt="" loading="lazy">` : ''}</span>`;
 const credit = (p) => (p.photo?.by ? `<a class="credit" href="${safe(p.photo.link ?? '#')}" target="_blank" rel="noopener">צילום: <bdi>${safe(p.photo.by)}</bdi></a>` : '');
 document.addEventListener('error', (e) => { if (e.target.matches?.('.picture img')) e.target.remove(); }, true);
 
@@ -300,8 +312,8 @@ async function pick(p) {
   await data.fill([p]).catch(() => {});
   if (picked !== p) return;
   $('.map-card')?.remove();
-  $('#map').insertAdjacentHTML('beforeend', `<div class="map-card" role="group" aria-label="${safe(p.name)}" tabindex="-1">
-    <div class="card-top">${photo(p)}<div><b>${safe(p.name)}</b><small>${where(p)}</small><span class="good-tag">${icon('green')}מומלץ</span></div>
+  $('#map').insertAdjacentHTML('beforeend', `<div class="map-card" role="group" aria-label="${nameOf(p)}" tabindex="-1">
+    <div class="card-top">${photo(p)}<div><b>${nameOf(p)}</b><small>${where(p)}</small><span class="good-tag">${icon('green')}מומלץ</span></div>
     <button class="round" type="button" data-unpick aria-label="סגירה">${icon('close')}</button></div>
     <button class="primary" type="button" data-details>לפרטי המקום</button>${credit(p)}</div>`);
   $('[data-details]').onclick = () => placePage(p);
@@ -326,6 +338,7 @@ $('#filters').onclick = (e) => {
   $(`[data-type=${type}]`).focus();
 };
 $('#places').onclick = (e) => {
+  if (e.target.closest('[data-more]')) { most += PAGE; showHome(); return; }
   const button = e.target.closest('[data-id]');
   if (button) placePage(places.find((p) => p.id === button.dataset.id));
 };
@@ -425,13 +438,13 @@ async function share(e) {
 
 async function placePage(p) {
   await data.fill([p]).catch(() => {});
-  const text = encodeURIComponent(`${p.name}, ${p.address}`);
+  const text = encodeURIComponent([p.name, p.address].filter(Boolean).join(', '));
   const google = `https://www.google.com/maps/search/?api=1&query=${text}${LIVE ? `&query_place_id=${encodeURIComponent(p.id)}` : ''}`;
   const waze = `https://waze.com/ul?${p.lat == null ? `q=${text}` : `ll=${p.lat},${p.lng}`}&navigate=yes`;
   open(`
     <div class="gallery">${photo(p)}${credit(p)}</div>
-    <div><h2 id="sheet-title">${safe(p.name)}</h2><p class="line sub">${icon('pin')}${safe(p.address)}</p></div>
-    <div class="traits"><span>${icon(p.type)}${TYPES[p.type]}</span>${p.vibes.map((v) => `<span>${icon(v)}${VIBES[v]}</span>`).join('')}</div>
+    <div><h2 id="sheet-title">${nameOf(p)}</h2><p class="line sub">${icon('pin')}${safe(p.address ?? '')}</p></div>
+    <div class="traits">${p.type ? `<span>${icon(p.type)}${TYPES[p.type]}</span>` : ''}${p.vibes.map((v) => `<span>${icon(v)}${VIBES[v]}</span>`).join('')}</div>
     <div class="chips"><a href="${waze}" target="_blank" rel="noopener">${icon('nav')}Waze</a>
       <a href="${google}" target="_blank" rel="noopener">${icon('pin')}Google Maps</a>
       <button type="button" id="share">${icon('share')}<span>שיתוף</span></button></div>
@@ -440,7 +453,7 @@ async function placePage(p) {
     <p class="legal">${LEGAL}</p>`);
   if (canRate) $('#go').onclick = () => chooseColor(p, () => placePage(p));
   $('#share').onclick = async () => {
-    const place = `${p.name}, ${p.address}\n${google}`;
+    const place = `${p.name ?? ''}\n${google}`;
     try { await navigator.share({ text: place }); } catch (error) {
       if (error.name === 'AbortError') return;
       const said = await navigator.clipboard.writeText(place).then(() => 'הועתק', () => 'לא הצליח');
@@ -478,7 +491,7 @@ function choosePlace(text = '') {
 
 function chooseColor(p, back) {
   open(`
-    <div class="center"><h2 id="sheet-title">איך הרגשת ב${safe(p.name)}?</h2><p class="sub">לחיצה אחת, והדירוג נשמר</p></div>
+    <div class="center"><h2 id="sheet-title">איך הרגשת ב${nameOf(p)}?</h2><p class="sub">לחיצה אחת, והדירוג נשמר</p></div>
     ${Object.entries(COLORS).map(([id, name]) => `<button class="color ${id}" type="button" data-color="${id}">${icon(id)}<b>${name}</b></button>`).join('')}
     <div id="mine" aria-live="polite"></div>
     <p class="lock">${icon('lock')}הדירוג נשמר בלי השם שלך</p>`,
@@ -616,8 +629,7 @@ if (LIVE) {
     const row = await data.me();
     if (row?.status === 'approved') {
       member = row;
-      canRate = row.gender !== 'male';
-      $('#rate-button').hidden = !canRate;
+      mayRate(row.gender !== 'male');
     } else if (invite.code && (arriving || phone())) {
       joining = true; // signed in, and not a member yet
     } else {
