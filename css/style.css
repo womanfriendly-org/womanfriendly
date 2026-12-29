@@ -20,6 +20,7 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body { margin: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--bg); color: var(--text); font: 400 1rem/1.5 'Heebo', system-ui, sans-serif; }
+body[data-page="welcome"] { background: var(--night); }
 h1, h2, p, ul { margin: 0; padding: 0; }
 h1, h2, h3 { margin: 0; color: var(--wine); font-family: var(--display); font-weight: 700; text-wrap: balance; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -72,6 +73,15 @@ button.round:hover { background: var(--rose-soft); }
 .welcome-actions .primary, .welcome-actions .primary:hover { background: #FBEEE6; color: var(--wine); }
 .welcome-actions .secondary, .welcome-actions .secondary:hover { background: transparent; color: #FBEEE6; border-color: #FBEEE680; }
 #welcome :focus-visible { outline-color: #FBEEE6; }
+@media (max-height: 800px) and (orientation: portrait) {
+  .hero { height: 54dvh; }
+  .hero img { object-position: 60% 48%; }
+  .hero::after { background: linear-gradient(to bottom, #2a0c1b66 0, #2a0c1b00 22%, #2a0c1b00 50%, var(--night) 97%); }
+  #welcome .logo { width: 76px; height: 76px; }
+  .welcome-top { gap: .5rem; padding-top: 35dvh; }
+  .welcome-top h1 { font-size: min(2.35rem, 10vw); }
+  .welcome-actions { gap: .6rem; padding-top: .6rem; }
+}
 
 /* join form */
 #join { padding: max(.75rem, env(safe-area-inset-top)) 1.5rem max(2rem, env(safe-area-inset-bottom)); }
