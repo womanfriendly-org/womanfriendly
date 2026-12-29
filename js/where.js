@@ -54,7 +54,12 @@ export function createWhere({ open, data, legal, all, show, visit, help }) {
     const messages = talk.filter((m) => !m.failed).slice(-MOST).map(({ from, text, picks }) => ({ from, text, ...(picks?.length && { picks: picks.map((p) => p.id) }) }));
     const { reply, picks, needs_help } = await data.where(messages, only);
     const known = picks.filter((pick) => all().some((p) => p.id === pick.id));
-    await data.fill(known.map((pick) => all().find((p) => p.id === pick.id))).catch(() => {});
+    const rows = known.map((pick) => all().find((p) => p.id === pick.id));
+    await data.fill(rows).catch(() => {});
+    if (rows.some((p) => !p.name)) { // Google did not answer, usually a weak connection. One more try
+      await new Promise((done) => setTimeout(done, 1500));
+      await data.fill(rows).catch(() => {});
+    }
     return {
       from: 'guide', picks: known, help: needs_help ? await help() : undefined,
       text: reply || (known.length ? 'הנה כמה רעיונות מהמפה.' : 'אני מכירה רק את האזור והאווירה של המקומות, ולא יכולה להבטיח איך יהיה שם. לאיזה אזור או אווירה בא לך?'),
