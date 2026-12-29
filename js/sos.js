@@ -62,7 +62,7 @@ export function createSos(open, close) {
       <p>נלווה אותך בצעדים פשוטים להגדרת פיצ'ר חירום מובנה במכשיר, שיכול להיות שימושי במצבים שונים.</p></div>
       <div class="end sos-end"><button class="primary" type="button" id="sos-start">בואי נתחיל</button>
         <button class="secondary" type="button" id="sos-skip">דלגי לעת עתה</button>
-        <label class="check sos-never"><input type="checkbox" id="sos-never">אל תציגי לי את ההודעה הזאת שוב</label>
+        <label class="check sos-never"><input type="checkbox" id="sos-never">אל תראי לי יותר</label>
         <p class="note">${icon('info')}<span>ההגדרה מתבצעת בטלפון שלך, דרך מערכת ההפעלה.</span></p></div>`);
     $('#sos-start').onclick = () => { keep('done'); phones(intro); };
     $('#sos-skip').onclick = close;
