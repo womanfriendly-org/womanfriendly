@@ -58,6 +58,21 @@ export async function fill(places) {
   }));
 }
 
+/** Opening hours and the place's own site, only for the few places the helper offers: Google charges more for these. */
+const visits = new Map();
+export async function visitInfo(places) {
+  const { Place } = await (await google()).importLibrary('places');
+  await Promise.all(places.map(async (p) => {
+    if (!visits.has(p.id)) {
+      const place = new Place({ id: p.id, requestedLanguage: 'he' });
+      visits.set(p.id, place.fetchFields({ fields: ['regularOpeningHours', 'websiteURI', 'googleMapsURI'] }).then(() => ({
+        hours: place.regularOpeningHours?.weekdayDescriptions ?? [], site: place.websiteURI, google: place.googleMapsURI,
+      })));
+    }
+    try { Object.assign(p, await visits.get(p.id)); } catch { visits.delete(p.id); }
+  }));
+}
+
 let token;
 /** near: where she is looking, so that the closest places come first. */
 export async function search(text, near) {
