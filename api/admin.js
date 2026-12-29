@@ -1,6 +1,8 @@
 import config from '../config.json' with { type: 'json' };
 import { approvedMember, db } from './_lib/db.js';
+import { nameOf } from './_lib/google.js';
 import { handler } from './_lib/http.js';
+import { mailAdmin } from './_lib/mail.js';
 import { refreshPlace } from './_lib/refresh-place.js';
 import { numbers, summary } from './_lib/summary.js';
 
@@ -15,6 +17,7 @@ export default handler(async (req) => {
 
   const body = req.body ?? {};
   if (body.action === 'overview') return overview();
+  if (body.action === 'summary') return mailSummary();
   if (typeof body.place !== 'string' || !/^[0-9a-f-]{36}$/.test(body.place)) return fail(400, 'place');
   if (body.action === 'fix') return fix(body);
   if (body.action === 'restore') return restore(body.place);
@@ -42,6 +45,32 @@ async function overview() {
     ratings: ratings.map((r) => ({ place_id: r.place_id, color: r.color, month: r.created_at.slice(0, 7) })),
     answers: summary(answers),
   };
+}
+
+/** The pilot in one e-mail: totals only, nothing about who rated. */
+async function mailSummary() {
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+  const [members, ratings, down] = await Promise.all([
+    db('members?status=eq.approved&select=id,is_admin,invited_by,rater_key,joined_at'),
+    db('ratings?select=rater_key,color,created_at'),
+    db(`places?status=eq.down&dropped_at=gt.${weekAgo}&select=google_place_id,manual_details`),
+  ]);
+  const n = numbers(members, ratings);
+  const admins = members.filter((m) => m.is_admin).map((m) => m.id);
+  const byFriend = members.filter((m) => m.invited_by && !admins.includes(m.invited_by)).length;
+  const dropped = await Promise.all(down.map(nameOf));
+  const sent = await mailAdmin({
+    subject: 'סיכום הפיילוט',
+    lines: [
+      `חברות וחברים: ${n.members} מתוך ${config.pilot_max_members}. דרך חברה ולא דרכך: ${byFriend}.`,
+      `דירוגים: ${n.ratings}.`,
+      `דירוגים ירוקים: ${n.ratings ? Math.round((n.greens / n.ratings) * 100) : 0}% (${n.greens} מתוך ${n.ratings}).`,
+      `חזרו לדרג אחרי השבוע הראשון: ${n.returned}.`,
+      `ירדו מהמפה השבוע: ${dropped.join(', ') || 'אין'}.`,
+    ],
+    link: ['למסך הניהול', 'https://womanfriendly.org/admin.html'],
+  });
+  return sent ? { ok: true } : fail(502, 'mail');
 }
 
 /** null gives the place back its own type or vibes. */

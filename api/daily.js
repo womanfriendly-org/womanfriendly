@@ -1,6 +1,7 @@
 import config from '../config.json' with { type: 'json' };
 import { db } from './_lib/db.js';
 import { lookUp } from './_lib/google.js';
+import { mailAdmin } from './_lib/mail.js';
 import { refreshPlace } from './_lib/refresh-place.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -27,7 +28,7 @@ export async function GET() {
 
     // Google lets us keep a location for 30 days. From day 27 we ask again, which leaves three days for retries.
     const due = await db(`places?google_place_id=not.is.null&lat=not.is.null&location_fetched_at=lt.${before(27)}`
-      + `&select=id,google_place_id,location_fetched_at&order=location_fetched_at&limit=${MOST}`);
+      + `&select=id,google_place_id,status,location_fetched_at&order=location_fetched_at&limit=${MOST}`);
     await each(due, async (place) => {
       const save = (body) => db(`places?id=eq.${place.id}`, { method: 'PATCH', body });
       const forget = { lat: null, lng: null };
@@ -38,6 +39,12 @@ export async function GET() {
       }
       if (!found) await save(forget); // Google no longer knows it
       else await save({ lat: found.lat, lng: found.lng, location_fetched_at: new Date().toISOString(), ...(found.closed && { status: 'closed' }) });
+      if (found?.closed && place.status !== 'closed') {
+        await mailAdmin({
+          subject: `מקום נסגר: ${found.name}`, key: `closed/${place.id}`,
+          lines: [`לפי Google, ${found.name || 'אחד המקומות'} נסגר לצמיתות, ולכן ירד מהמפה.`, 'זה מידע בלבד. אין מה לעשות.'],
+        });
+      }
     });
   } catch (error) {
     failed += 1;

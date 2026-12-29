@@ -1,7 +1,8 @@
 import config from '../config.json' with { type: 'json' };
 import { approvedMember, db } from './_lib/db.js';
-import { checkPlace } from './_lib/google.js';
+import { checkPlace, nameOf } from './_lib/google.js';
 import { handler } from './_lib/http.js';
+import { mailAdmin } from './_lib/mail.js';
 import { refreshPlace } from './_lib/refresh-place.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -102,10 +103,21 @@ async function rate(member, googleId, color, answerId) {
       body: { place_id: place.id, rater_key: member.rater_key, color },
     });
   }
-  await refreshPlace(place.id, config);
+  const { justDropped } = (await refreshPlace(place.id, config)) ?? {};
+  if (justDropped) await tellAdmin(place.id, googleId);
 
   // The answer is the same whether or not the place is on the map.
   return { ok: true };
+}
+
+/** Only the name of the place. Never the colour, or anything about who rated. */
+async function tellAdmin(placeId, googleId) {
+  const name = await nameOf({ google_place_id: googleId });
+  await mailAdmin({
+    subject: `מקום ירד מהמפה: ${name}`, key: `down/${placeId}`,
+    lines: [`${name} ירד מהמפה.`, 'זה מידע בלבד. המקום יחזור לבד כשהתנאים יתקיימו.'],
+    link: ['למסך הניהול', 'https://womanfriendly.org/admin.html'],
+  });
 }
 
 /** The latest rating, only if she gave it in the last hour. Follow-up answers need it. */

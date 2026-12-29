@@ -1,6 +1,7 @@
 import config from '../config.json' with { type: 'json' };
 import { db, inviter, signedIn } from './_lib/db.js';
 import { handler } from './_lib/http.js';
+import { mailAdmin } from './_lib/mail.js';
 
 const fail = (status, error) => ({ status, error });
 const text = (value, most) => (typeof value === 'string' && value.trim().length <= most ? value.trim() : '');
@@ -22,7 +23,8 @@ export default handler(async (req) => {
   if (!friend) return fail(403, 'invite');
   const [already] = await db(`members?id=eq.${encodeURIComponent(user.id)}&select=id`);
   if (already) return { ok: true };
-  if ((await db('members?status=eq.approved&select=id')).length >= config.pilot_max_members) return fail(403, 'full');
+  const count = (await db('members?status=eq.approved&select=id')).length;
+  if (count >= config.pilot_max_members) return fail(403, 'full');
 
   await db('members', {
     method: 'POST',
@@ -30,6 +32,11 @@ export default handler(async (req) => {
       id: user.id, name, gender: body.gender, email, social_link: social || null, status: 'approved',
       invited_by: friend.id, updates_consent: body.updates === true, terms_accepted_at: new Date().toISOString(),
     },
+  });
+  await mailAdmin({
+    subject: `הצטרפות חדשה: ${name}`, key: `joined/${user.id}`,
+    lines: [`${name} עכשיו בקהילה.`, `יש ${count + 1} חברות וחברים, מתוך ${config.pilot_max_members}.`],
+    link: ['למסך הניהול', 'https://womanfriendly.org/admin.html#members'],
   });
   return { ok: true };
 });
