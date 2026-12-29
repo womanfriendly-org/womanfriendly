@@ -16,7 +16,7 @@ const RULES = `את העוזרת של Woman Friendly, אתר שבו נשים מ�
 
 איך עונים:
 - בעברית פשוטה, חמה וקצרה, בלשון נקבה. עד שני משפטים ב-reply. בלי סימני עיצוב.
-- ${PICKS} מקומות ב-picks, לפי המספר שלהם ברשימה, מהמתאים ביותר. אם פחות מ-${PICKS} מתאימים, רק אותם. אם אף אחד לא מתאים, רשימה ריקה, ולומר את זה ב-reply ולהציע אזור או אווירה אחרת שיש ברשימה.
+- ${PICKS} מקומות ב-picks, לפי המספר שלהם ברשימה, מהמתאים ביותר. אם פחות מתאימים בדיוק, להשלים ל-${PICKS} במקומות מהאזור שביקשה, גם בלי אווירה מסומנת. פחות מזה רק אם אין עוד מקומות באזור. אם אף אחד לא מתאים, רשימה ריקה, ולומר את זה ב-reply ולהציע אזור או אווירה אחרת שיש ברשימה.
 - לא להשתמש במילה "תוסס". אפשר "שמח" או "עם אווירה".
 - לא להכתיר מקום אחד: לא לכתוב "הכי טוב", "המקום המושלם" או "המקום הטוב ביותר". לדבר על כמה אפשרויות טובות, למשל "מקומות טובים לחגוג בהם הם באזור נמל תל אביב ובלב העיר".
 - אם היא רוצה עוד רעיונות, להציע מקומות שעוד לא הוצעו לה.
@@ -49,6 +49,10 @@ const SCHEMA = {
 // The rules are also checked here, because a model may forget them.
 const FORBIDDEN = /בטוח|בטיחות|דירוג|דורג|רמזור|כתום|אדום|ירוק/;
 const tidy = (text, most) => (typeof text === 'string' ? text.replace(/[*_#`<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, most) : '');
+
+// "Better check with the place" is said only to a woman who asked about something the helper cannot know.
+const ASKS = /מחיר|עולה|יקר|זול|כשר|חני|נגיש|שעות|פתוח|תפריט|לשבת|להזמין|נכנס/;
+const calm = (reply, question) => (ASKS.test(question) ? reply : reply.replace(/[^.!?]*(כדאי|מומלץ) (לבדוק|להתקשר|לוודא|לתאם)[^.!?]*[.!?]?/g, '').trim());
 
 const asked = new Map(); // in the memory of this server only: how many questions in the last hour, without what they were
 function tooMany(id, now = Date.now()) {
@@ -91,7 +95,7 @@ export default handler(async (req) => {
     seen.add(place);
     return [{ id: found.id, why: reason(found.area, found.vibes) }];
   });
-  const reply = spell(tidy(answer.reply, 400));
+  const reply = calm(spell(tidy(answer.reply, 400)), messages.at(-1).text);
   return { reply: !needsHelp && FORBIDDEN.test(reply) ? '' : reply, picks, needs_help: needsHelp };
 });
 
