@@ -148,6 +148,7 @@ function joinForm() {
     <div><button class="primary" type="submit">הצטרפות</button><button class="quiet" type="button" id="join-back">חזרה</button></div>
   </form>`;
   go('join');
+  $('#join .check a').onclick = (e) => { e.preventDefault(); termsPage(); }; // over the form, so what she wrote stays
   $('#join-back').onclick = async () => { if (LIVE) await signOut(); go('welcome'); };
   const form = $('#join form');
   form.onsubmit = async (e) => {
@@ -384,11 +385,14 @@ function openMenu() {
     ${canInvite() ? `<button type="button" id="menu-invite">הזמיני חברה${icon('share')}</button>` : ''}
     <button type="button" id="menu-sos">איך מגדירים SOS בטלפון</button>
     ${member && !phone() ? `<button type="button" id="menu-phone">חיבור טלפון לחשבון${icon('phone')}</button>` : ''}
+    <button type="button" id="menu-how">איך זה עובד?</button>
     <button type="button" id="menu-about">קראי עלינו</button>
-    <a href="terms.html" target="_blank">תקנון ופרטיות</a>
+    <button type="button" id="menu-terms">תקנון ופרטיות</button>
     ${member || !LIVE ? '<button type="button" id="menu-delete">מחיקת חשבון</button>' : ''}
     ${member ? '<button type="button" id="menu-out">יציאה</button>' : '<button type="button" id="menu-start">חזרה למסך הפתיחה</button>'}</div>`, { full: false });
+  $('#menu-how').onclick = () => aboutPage({ how: true });
   $('#menu-about').onclick = () => aboutPage();
+  $('#menu-terms').onclick = () => termsPage(openMenu);
   $('#menu-sos').onclick = () => sos.phones(openMenu);
   if ($('#menu-phone')) $('#menu-phone').onclick = () => phonePage({ link: true });
   if ($('#menu-delete')) $('#menu-delete').onclick = deletePage;
@@ -399,7 +403,7 @@ function openMenu() {
 function deletePage() {
   open(`<h2 id="sheet-title">למחוק את החשבון?</h2>
     <p>השם, המייל ושאר הפרטים שלך יימחקו, ואי אפשר לשחזר אותם.</p>
-    <p>הדירוגים שנתת יישארו, בלי שום קשר אלייך.</p>
+    <p>הדירוגים שנתת יישארו.</p>
     <p class="error" role="alert" id="problem" hidden>המחיקה לא הצליחה. אפשר לנסות שוב.</p>
     <div><button class="primary" type="button" id="keep">להשאיר את החשבון</button>
     <button class="quiet" type="button" id="delete">כן, למחוק את החשבון</button></div>`, { full: false });
@@ -417,6 +421,20 @@ function deletePage() {
       <button class="primary" type="button" id="home">סגירה</button>`, { full: false });
     $('#home').onclick = () => sheet.close();
   };
+}
+/** The text of terms.html, inside the site. The page itself stays for whoever has its address. */
+async function termsPage(back) {
+  open('<h2 id="sheet-title">תקנון ופרטיות</h2><div class="terms" id="terms" role="status">רגע...</div>', { back });
+  const box = $('#terms');
+  try {
+    const res = await fetch('terms.html');
+    if (!res.ok) throw new Error('terms');
+    const text = new DOMParser().parseFromString(await res.text(), 'text/html').querySelector('main');
+    text.querySelector('.logo')?.closest('a').remove();
+    text.querySelector('h1')?.remove();
+    box.innerHTML = text.innerHTML;
+  } catch { box.innerHTML = '<p>התקנון לא נטען. <a href="terms.html" target="_blank">לפתיחה בעמוד נפרד</a></p>'; }
+  box.removeAttribute('role');
 }
 function aboutPage({ how = false } = {}) {
   open(`${about(COLORS)}<button class="primary" type="button" id="home">${document.body.dataset.page === 'app' ? 'למקומות' : 'חזרה'}</button>`);
