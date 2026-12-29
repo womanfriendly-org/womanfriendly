@@ -228,6 +228,7 @@ dialog:not(.full) .waves::before, dialog:not(.full) .waves::after { display: non
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chips > * { display: flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .95rem; border-radius: 99px; background: var(--surface); border: 1.5px solid var(--line); color: var(--wine); font-weight: 500; font-size: .9375rem; text-decoration: none; }
 .chips > :hover { border-color: var(--wine); }
+.chips:has(> a) > * { flex: 1 1 auto; justify-content: center; padding: 0 .4rem; white-space: nowrap; }
 
 .about { display: grid; gap: .9rem; }
 .about p { line-height: 1.75; }
