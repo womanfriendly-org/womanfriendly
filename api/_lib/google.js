@@ -21,3 +21,15 @@ export async function checkPlace(placeId) {
     ? { lat: place.location.latitude, lng: place.location.longitude }
     : null;
 }
+
+/** Where a place is now, and whether it has closed for good. Null when Google no longer knows it. */
+export async function lookUp(placeId) {
+  const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
+    headers: { 'X-Goog-Api-Key': secret('GOOGLE_MAPS_SERVER_KEY'), 'X-Goog-FieldMask': 'location,businessStatus' },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`google ${res.status}`);
+  const { location, businessStatus } = await res.json();
+  if (!location) return null;
+  return { lat: location.latitude, lng: location.longitude, closed: businessStatus === 'CLOSED_PERMANENTLY' };
+}
