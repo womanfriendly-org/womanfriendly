@@ -1,7 +1,7 @@
 // "לאן לצאת?": she says what she is looking for, and the model picks from the places on the map.
 // Nothing she writes is saved or logged. The model gets a number, an area and vibes, never a name or a rating.
 import config from '../config.json' with { type: 'json' };
-import { areaOf } from './_lib/areas.js';
+import { areaOf, reason, spell } from './_lib/areas.js';
 import { approvedMember, db } from './_lib/db.js';
 import { handler } from './_lib/http.js';
 import { secret } from './_lib/secret.js';
@@ -16,12 +16,11 @@ const RULES = `את העוזרת של Woman Friendly, אתר שבו נשים מ�
 
 איך עונים:
 - בעברית פשוטה, חמה וקצרה, בלשון נקבה. עד שני משפטים ב-reply. בלי סימני עיצוב.
-- ${PICKS} מקומות ב-picks, מהמתאים ביותר. אם פחות מ-${PICKS} מתאימים, רק אותם. אם אף אחד לא מתאים, רשימה ריקה, ולומר את זה ב-reply ולהציע אזור או אווירה אחרת שיש ברשימה.
-- why: משפט קצר אחד, רק לפי האזור והאווירה שכתובים ברשימה. למקום בלי אווירה כותבים רק את האזור. בניסוח טבעי ולא כרשימה, למשל "ביפו, מקום שמח לערב עם חברות".
+- ${PICKS} מקומות ב-picks, לפי המספר שלהם ברשימה, מהמתאים ביותר. אם פחות מ-${PICKS} מתאימים, רק אותם. אם אף אחד לא מתאים, רשימה ריקה, ולומר את זה ב-reply ולהציע אזור או אווירה אחרת שיש ברשימה.
 - לא להשתמש במילה "תוסס". אפשר "שמח" או "עם אווירה".
 - לא להכתיר מקום אחד: לא לכתוב "הכי טוב", "המקום המושלם" או "המקום הטוב ביותר". לדבר על כמה אפשרויות טובות, למשל "מקומות טובים לחגוג בהם הם באזור נמל תל אביב ובלב העיר".
 - אם היא רוצה עוד רעיונות, להציע מקומות שעוד לא הוצעו לה.
-- את השמות האתר מציג לבד. לא לכתוב שם או מספר של מקום ב-reply או ב-why.
+- את השמות וההסבר על כל מקום האתר מציג לבד. לא לכתוב שם או מספר של מקום ב-reply.
 - אם חסר פרט חשוב, כמו אזור, אפשר להציע ולשאול שאלה קצרה אחת.
 - שעות הפתיחה של היום וקישורים לאתר המקום ולתמונות ולתפריט בגוגל מופיעים באפליקציה מתחת לכל מקום שאת מציעה. את עצמך לא רואה אותם. רק אם היא שואלת עליהם, להפנות אותה לשם ולא לנחש.
 - את לא יודעת כמה אנשים נכנסים, מחירים, כשרות, חניה או נגישות. רק אם היא שואלת על אחד מאלה, לומר בפשטות שכדאי לבדוק עם המקום. אם היא רק מספרת כמה הן, לא להעיר על זה.
@@ -40,8 +39,7 @@ const SCHEMA = {
   properties: {
     reply: { type: 'string' },
     picks: {
-      type: 'array', maxItems: PICKS,
-      items: { type: 'object', properties: { place: { type: 'integer' }, why: { type: 'string' } }, required: ['place', 'why'] },
+      type: 'array', maxItems: PICKS, items: { type: 'integer' },
     },
     needs_help: { type: 'boolean' },
   },
@@ -87,14 +85,13 @@ export default handler(async (req) => {
 
   const needsHelp = answer.needs_help === true;
   const seen = new Set();
-  const picks = needsHelp || !Array.isArray(answer.picks) ? [] : answer.picks.flatMap(({ place, why } = {}) => {
+  const picks = needsHelp || !Array.isArray(answer.picks) ? [] : answer.picks.flatMap((place) => {
     const found = places[place - 1];
     if (!found || seen.has(place) || seen.size >= PICKS) return [];
     seen.add(place);
-    const text = tidy(why, 160);
-    return [{ id: found.id, why: FORBIDDEN.test(text) ? '' : text }];
+    return [{ id: found.id, why: reason(found.area, found.vibes) }];
   });
-  const reply = tidy(answer.reply, 400);
+  const reply = spell(tidy(answer.reply, 400));
   return { reply: !needsHelp && FORBIDDEN.test(reply) ? '' : reply, picks, needs_help: needsHelp };
 });
 
