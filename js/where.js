@@ -21,6 +21,12 @@ export function typeIn(text) {
   return named.length === 1 ? named[0] : null; // "a restaurant or a bar": both are fine
 }
 
+/** The hours of the day it is now in Israel. Google gives a line for each day: "יום רביעי: 19:00–23:00". */
+export function todayIn(hours, now = new Date()) {
+  const day = new Intl.DateTimeFormat('he', { weekday: 'long', timeZone: 'Asia/Jerusalem' }).format(now);
+  return hours?.find((line) => line.startsWith(`${day}:`))?.slice(day.length + 1).trim() ?? '';
+}
+
 /**
  * all: the places on the map. show: how a place looks in a row. visit: opens its page. help: the list of who to turn to.
  */
@@ -28,10 +34,20 @@ export function createWhere({ open, data, legal, all, show, visit, help }) {
   const $ = (selector) => document.querySelector(`#sheet ${selector}`);
   let talk = [], busy = false, turn = 0;
 
+  const link = (url, name, text) => (/^https?:/.test(url ?? '') ? `<a href="${safe(url)}" target="_blank" rel="noopener">${icon(name)}${text}</a>` : '');
+  function offer(pick) {
+    const p = all().find((x) => x.id === pick.id);
+    if (!p) return '';
+    const today = todayIn(p.hours);
+    const links = link(p.site, 'link', 'לאתר המקום') + link(p.google, 'pin', 'תמונות ותפריט בגוגל');
+    return `<div class="offer"><button class="pick" type="button" data-visit="${safe(p.id)}">${show(p)}${pick.why ? `<span class="why">${safe(pick.why)}</span>` : ''}</button>
+      ${today ? `<details class="hours"><summary>היום: <bdi>${safe(today)}</bdi></summary><ul>${p.hours.map((line) => { const [day, ...rest] = line.split(': '); return `<li>${safe(day)}: <bdi>${safe(rest.join(': '))}</bdi></li>`; }).join('')}</ul></details>` : ''}
+      ${links && `<p class="links">${links}</p>`}</div>`;
+  }
   const bubble = (m) => (m.from === 'her'
     ? `<p class="said her"><span class="unseen">את: </span>${safe(m.text)}</p>`
     : `<div class="said guide"><p><span class="unseen">העוזרת: </span>${safe(m.text)}</p>${m.help ?? ''}</div>
-      ${(m.picks ?? []).map((pick) => { const p = all().find((x) => x.id === pick.id); return p ? `<button class="pick" type="button" data-visit="${safe(p.id)}">${show(p)}${pick.why ? `<span class="why">${safe(pick.why)}</span>` : ''}</button>` : ''; }).join('')}`);
+      ${(m.picks ?? []).map(offer).join('')}`);
 
   function draw() {
     if (!$('#talk')) return; // she has closed it, or gone to a place
@@ -55,7 +71,7 @@ export function createWhere({ open, data, legal, all, show, visit, help }) {
     const { reply, picks, needs_help } = await data.where(messages, only);
     const known = picks.filter((pick) => all().some((p) => p.id === pick.id));
     const rows = known.map((pick) => all().find((p) => p.id === pick.id));
-    await data.fill(rows).catch(() => {});
+    await Promise.all([data.fill(rows), data.visitInfo?.(rows)].map((job) => job?.catch(() => {})));
     if (rows.some((p) => !p.name)) { // Google did not answer, usually a weak connection. One more try
       await new Promise((done) => setTimeout(done, 1500));
       await data.fill(rows).catch(() => {});
